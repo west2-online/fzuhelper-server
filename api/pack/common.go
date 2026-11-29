@@ -77,22 +77,68 @@ func BuildContributors(contributors []*model.Contributor) []*api.Contributor {
 	return base.BuildTypeList(contributors, BuildContributor)
 }
 
+func BuildJobFairEvents(events []*model.JobFairEvent) []*api.JobFairEvent {
+	result := make([]*api.JobFairEvent, 0, len(events))
+	for _, event := range events {
+		result = append(result, &api.JobFairEvent{
+			ID:        event.Id,
+			Title:     event.Title,
+			Place:     event.Place,
+			StartsAt:  event.StartsAt,
+			DetailURL: event.DetailUrl,
+		})
+	}
+	return result
+}
+
 func BuildToolboxConfig(config *model.ToolboxConfig) *api.ToolboxConfig {
 	return &api.ToolboxConfig{
-		ToolID:   config.ToolId,
-		Visible:  config.Visible,
-		Name:     config.Name,
-		Icon:     config.Icon,
-		Type:     config.Type,
-		Message:  config.Message,
-		Extra:    config.Extra,
-		Platform: config.Platform,
-		Version:  config.Version,
+		ToolID:    config.ToolId,
+		Visible:   config.Visible,
+		Name:      config.Name,
+		Icon:      config.Icon,
+		Type:      config.Type,
+		Message:   config.Message,
+		Extra:     config.Extra,
+		Platform:  config.Platform,
+		Version:   config.Version,
+		ConfigID:  config.ConfigId,
+		StudentID: config.StudentId,
 	}
 }
 
 func BuildToolboxConfigs(configs []*model.ToolboxConfig) []*api.ToolboxConfig {
+	if len(configs) == 0 {
+		return []*api.ToolboxConfig{}
+	}
+
 	return base.BuildTypeList(configs, BuildToolboxConfig)
+}
+
+func BuildToolboxConfigDetail(config *model.ToolboxConfigDetail) *api.ToolboxConfigDetail {
+	if config == nil {
+		return nil
+	}
+	return &api.ToolboxConfigDetail{
+		ConfigID:  config.ConfigId,
+		ToolID:    config.ToolId,
+		Visible:   config.Visible,
+		Name:      config.Name,
+		Icon:      config.Icon,
+		Type:      config.Type,
+		Message:   config.Message,
+		Extra:     config.Extra,
+		StudentID: config.StudentId,
+		Platform:  config.Platform,
+		Version:   config.Version,
+	}
+}
+
+func BuildToolboxConfigDetails(configs []*model.ToolboxConfigDetail) []*api.ToolboxConfigDetail {
+	if len(configs) == 0 {
+		return []*api.ToolboxConfigDetail{}
+	}
+	return base.BuildTypeList(configs, BuildToolboxConfigDetail)
 }
 
 func BuildBaseResp(baseResp *model.BaseResp) *api.BaseResp {

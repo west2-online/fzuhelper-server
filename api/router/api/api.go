@@ -20,7 +20,6 @@ package api
 
 import (
 	"github.com/cloudwego/hertz/pkg/app/server"
-
 	api "github.com/west2-online/fzuhelper-server/api/handler/api"
 )
 
@@ -47,7 +46,9 @@ func Register(r *server.Hertz) {
 			{
 				_common := _v1.Group("/common", _commonMw()...)
 				_common.GET("/contributor", append(_getcontributorinfoMw(), api.GetContributorInfo)...)
+				_common.GET("/job-fair", append(_getjobfairMw(), api.GetJobFair)...)
 				_common.GET("/notice", append(_getnoticeMw(), api.GetNotice)...)
+				_common.POST("/signed-location-api-url", append(_getsignedlocationapiurlMw(), api.GetSignedLocationApiUrl)...)
 				{
 					_classroom := _common.Group("/classroom", _classroomMw()...)
 					_classroom.GET("/empty", append(_getemptyclassroomsMw(), api.GetEmptyClassrooms)...)
@@ -55,6 +56,8 @@ func Register(r *server.Hertz) {
 			}
 			{
 				_course := _v1.Group("/course", _courseMw()...)
+				_course.DELETE("/custom", append(_deletecustomcourseMw(), api.DeleteCustomCourse)...)
+				_course.PUT("/custom", append(_upsertcustomcourseMw(), api.UpsertCustomCourse)...)
 				_course.GET("/date", append(_getlocatedateMw(), api.GetLocateDate)...)
 				{
 					_adjust := _course.Group("/adjust", _adjustMw()...)
@@ -129,6 +132,7 @@ func Register(r *server.Hertz) {
 				_launch_screen := _v1.Group("/launch-screen", _launch_screenMw()...)
 				_launch_screen.DELETE("/image", append(_deleteimageMw(), api.DeleteImage)...)
 				_image := _launch_screen.Group("/image", _imageMw()...)
+				_image.GET("/list", append(_listimageMw(), api.ListImage)...)
 				_image.GET("/point-time", append(_addimagepointtimeMw(), api.AddImagePointTime)...)
 				_launch_screen.GET("/image", append(_getimageMw(), api.GetImage)...)
 				_image0 := _launch_screen.Group("/image", _image0Mw()...)
@@ -155,7 +159,12 @@ func Register(r *server.Hertz) {
 			{
 				_toolbox := _v1.Group("/toolbox", _toolboxMw()...)
 				_toolbox.GET("/config", append(_gettoolboxconfigMw(), api.GetToolboxConfig)...)
-				_toolbox.PUT("/config", append(_puttoolboxconfigMw(), api.PutToolboxConfig)...)
+				_toolbox.GET("/configs", append(_listtoolboxconfigsMw(), api.ListToolboxConfigs)...)
+				_configs := _toolbox.Group("/configs", _configsMw()...)
+				_configs.DELETE("/:id", append(_deletetoolboxconfigMw(), api.DeleteToolboxConfig)...)
+				_configs.GET("/:id", append(_gettoolboxconfigbyidMw(), api.GetToolboxConfigByID)...)
+				_configs.PUT("/:id", append(_updatetoolboxconfigMw(), api.UpdateToolboxConfig)...)
+				_toolbox.POST("/configs", append(_createtoolboxconfigMw(), api.CreateToolboxConfig)...)
 			}
 			{
 				_user2 := _v1.Group("/user", _user2Mw()...)
@@ -186,6 +195,10 @@ func Register(r *server.Hertz) {
 				{
 					_academic0 := _jwch0.Group("/academic", _academic0Mw()...)
 					_academic0.GET("/credit", append(_getcreditv2Mw(), api.GetCreditV2)...)
+				}
+				{
+					_course1 := _jwch0.Group("/course", _course1Mw()...)
+					_course1.GET("/list", append(_getcourselistv2Mw(), api.GetCourseListV2)...)
 				}
 			}
 			{

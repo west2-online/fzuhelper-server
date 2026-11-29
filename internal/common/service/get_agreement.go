@@ -17,12 +17,12 @@ limitations under the License.
 package service
 
 import (
+	"github.com/west2-online/fzuhelper-server/pkg/cos"
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
-	"github.com/west2-online/fzuhelper-server/pkg/upyun"
 )
 
 func (s *CommonService) GetUserAgreement() (*[]byte, error) {
-	jsonBytes, err := upyun.URlGetFile(upyun.JoinFileName(userAgreementFileName))
+	jsonBytes, err := cos.URlGetFile(cos.JoinFileName(userAgreementFileName))
 	if err != nil {
 		return nil, errno.ErrNoWithPreMessage(err, "Common.GetUserAgreement: Get user agreement failed")
 	}

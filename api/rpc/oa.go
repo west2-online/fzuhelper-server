@@ -38,7 +38,7 @@ func InitOARPC() {
 func CreateFeedbackRPC(ctx context.Context, req *oa.CreateFeedbackRequest) (int64, error) {
 	resp, err := oaClient.CreateFeedback(ctx, req)
 	if err != nil {
-		logger.Errorf("CreateFeedbackRPC: RPC called failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("CreateFeedbackRPC: RPC called failed: %v", err.Error())
 		return 0, errno.InternalServiceError.WithError(err)
 	}
 	if err = utils.HandleBaseRespToErrno(resp.Base); err != nil {
@@ -50,7 +50,7 @@ func CreateFeedbackRPC(ctx context.Context, req *oa.CreateFeedbackRequest) (int6
 func GetFeedbackByIdRPC(ctx context.Context, req *oa.GetFeedbackByIDRequest) (*model.Feedback, error) {
 	resp, err := oaClient.GetFeedbackById(ctx, req)
 	if err != nil {
-		logger.Errorf("GetFeedbackByIdRPC: RPC called failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("GetFeedbackByIdRPC: RPC called failed: %v", err.Error())
 		return nil, errno.InternalServiceError.WithError(err)
 	}
 	if err = utils.HandleBaseRespToErrno(resp.Base); err != nil {
@@ -62,7 +62,7 @@ func GetFeedbackByIdRPC(ctx context.Context, req *oa.GetFeedbackByIDRequest) (*m
 func GetFeedbackListRPC(ctx context.Context, req *oa.GetListFeedbackRequest) ([]*model.FeedbackListItem, *int64, error) {
 	resp, err := oaClient.GetFeedbackList(ctx, req)
 	if err != nil {
-		logger.Errorf("GetFeedbackListRPC: RPC called failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("GetFeedbackListRPC: RPC called failed: %v", err.Error())
 		return nil, nil, errno.InternalServiceError.WithError(err)
 	}
 	if err = utils.HandleBaseRespToErrno(resp.Base); err != nil {

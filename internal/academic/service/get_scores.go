@@ -165,12 +165,13 @@ func (s *AcademicService) handleScoreChange(stuID string, scores []*jwch.Mark) (
 				// md5 作为tag
 				tag := utils.MD5(strings.Join([]string{
 					scores[i].Name, scores[i].Semester, scores[i].Teacher,
-					scores[i].ElectiveType,
+					scores[i].ElectiveType, scores[i].Classroom,
 				}, "|"))
-				if !umeng.EnqueueAsync(func() error {
-					return s.sendNotifications(scores[i].Name, tag)
-				}) {
-					logger.Errorf("umeng async queue full, drop score notification, tag:%v", tag)
+				if ok := umeng.EnqueueAsync(func() error {
+					s.sendNotifications(scores[i].Name, tag)
+					return nil
+				}); !ok {
+					logger.WithCtx(s.ctx).Errorf("umeng async queue full, drop score notification, tag:%v", tag)
 				}
 				// 写入课程信息，代表发送过通知
 				if err = s.db.Academic.CreateCourseOffering(s.ctx, &model.CourseOffering{
@@ -189,14 +190,12 @@ func (s *AcademicService) handleScoreChange(stuID string, scores []*jwch.Mark) (
 	return nil
 }
 
-func (s *AcademicService) sendNotifications(courseName, tag string) (err error) {
-	if err := umeng.SendAndroidGroupcastWithGoApp(fmt.Sprintf("%v成绩更新啦", courseName), "", "", tag, fmt.Sprintf("成绩更新%v", tag[:12])); err != nil {
-		logger.Errorf("task queue: failed to send notice to Android: %v", err)
-	}
-	if err := umeng.SendIOSGroupcast(fmt.Sprintf("%v成绩更新啦", courseName), "", "", tag, fmt.Sprintf("成绩更新%v", tag[:12])); err != nil {
-		logger.Errorf("task queue: failed to send notice to IOS: %v", err)
-	}
+func (s *AcademicService) sendNotifications(courseName, tag string) {
+	// 这个函数由于放在 task queue 上跑，所以 logger 没有加 ctx，防止把 trace 语义弄脏
+	title := "成绩更新啦"
+	text := courseName + "成绩已更新"
+	description := fmt.Sprintf("成绩更新%v", tag[:12])
+	umeng.PushByType(constants.UmengPushTypeScore, title, text, []string{courseName}, "", tag, description, constants.UmengGradeDeeplink)
 
 	logger.Infof("task queue: send notice to app, tag:%v", tag)
-	return nil
 }

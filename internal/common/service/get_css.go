@@ -17,12 +17,12 @@ limitations under the License.
 package service
 
 import (
+	"github.com/west2-online/fzuhelper-server/pkg/cos"
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
-	"github.com/west2-online/fzuhelper-server/pkg/upyun"
 )
 
 func (s *CommonService) GetCSS() (*[]byte, error) {
-	jsonBytes, err := upyun.URlGetFile(upyun.JoinFileName(cssFileName))
+	jsonBytes, err := cos.URlGetFile(cos.JoinFileName(cssFileName))
 	if err != nil {
 		return nil, errno.ErrNoWithPreMessage(err, "Common.GetCSS: Get CSS failed")
 	}

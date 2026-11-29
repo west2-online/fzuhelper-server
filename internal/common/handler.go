@@ -23,10 +23,22 @@ import (
 	"github.com/west2-online/fzuhelper-server/internal/common/pack"
 	"github.com/west2-online/fzuhelper-server/internal/common/service"
 	"github.com/west2-online/fzuhelper-server/kitex_gen/common"
+	kitexmodel "github.com/west2-online/fzuhelper-server/kitex_gen/model"
 	"github.com/west2-online/fzuhelper-server/pkg/base"
 	"github.com/west2-online/fzuhelper-server/pkg/constants"
+	"github.com/west2-online/fzuhelper-server/pkg/db/model"
+	"github.com/west2-online/fzuhelper-server/pkg/db/toolbox"
+	"github.com/west2-online/fzuhelper-server/pkg/logger"
+	"github.com/west2-online/fzuhelper-server/pkg/singleflight"
 	"github.com/west2-online/fzuhelper-server/pkg/taskqueue"
+	"github.com/west2-online/fzuhelper-server/pkg/utils"
+	"github.com/west2-online/jwch"
 )
+
+type noticeResult struct {
+	list  []model.Notice
+	total int
+}
 
 // CommonServiceImpl implements the last service interface defined in the IDL.
 type CommonServiceImpl struct {
@@ -66,7 +78,9 @@ func (s *CommonServiceImpl) GetHtml(ctx context.Context, req *common.GetHtmlRequ
 }
 
 // GetUserAgreement implements the CommonServiceImpl interface.
-func (s *CommonServiceImpl) GetUserAgreement(ctx context.Context, req *common.GetUserAgreementRequest) (resp *common.GetUserAgreementResponse, err error) {
+func (s *CommonServiceImpl) GetUserAgreement(ctx context.Context,
+	req *common.GetUserAgreementRequest,
+) (resp *common.GetUserAgreementResponse, err error) {
 	resp = new(common.GetUserAgreementResponse)
 	agreement, err := service.NewCommonService(ctx, s.ClientSet, nil).GetUserAgreement()
 	if err != nil {
@@ -80,7 +94,10 @@ func (s *CommonServiceImpl) GetUserAgreement(ctx context.Context, req *common.Ge
 // GetTermsList implements the CommonServiceImpl interface.
 func (s *CommonServiceImpl) GetTermsList(ctx context.Context, req *common.TermListRequest) (resp *common.TermListResponse, err error) {
 	resp = new(common.TermListResponse)
-	termList, err := service.NewCommonService(ctx, s.ClientSet, s.taskQueue).GetTermList()
+
+	termList, err := singleflight.Do(constants.SingleflightTermListKey, func() (*jwch.SchoolCalendar, error) {
+		return service.NewCommonService(ctx, s.ClientSet, s.taskQueue).GetTermList()
+	})
 	resp.Base = base.BuildBaseResp(err)
 	if err != nil {
 		return resp, nil
@@ -92,7 +109,16 @@ func (s *CommonServiceImpl) GetTermsList(ctx context.Context, req *common.TermLi
 // GetTerm implements the CommonServiceImpl interface.
 func (s *CommonServiceImpl) GetTerm(ctx context.Context, req *common.TermRequest) (resp *common.TermResponse, err error) {
 	resp = new(common.TermResponse)
-	term, err := service.NewCommonService(ctx, s.ClientSet, s.taskQueue).GetTerm(req)
+
+	// 研究生端(yjsy)传 "2026-2027-1" 格式，统一映射为 jwch 的 "202601" 格式
+	if utils.IsYjsyTerm(req.Term) {
+		req.Term = utils.MapYjsyTerm(req.Term)
+	}
+
+	key := singleflight.Key(constants.SingleflightTermPrefix, req.Term)
+	term, err := singleflight.Do(key, func() (*jwch.CalTermEvents, error) {
+		return service.NewCommonService(ctx, s.ClientSet, s.taskQueue).GetTerm(req)
+	})
 	resp.Base = base.BuildBaseResp(err)
 	if err != nil {
 		return resp, nil
@@ -103,17 +129,41 @@ func (s *CommonServiceImpl) GetTerm(ctx context.Context, req *common.TermRequest
 
 func (s *CommonServiceImpl) GetNotices(ctx context.Context, req *common.NoticeRequest) (resp *common.NoticeResponse, err error) {
 	resp = new(common.NoticeResponse)
-	notices, total, err := service.NewCommonService(ctx, s.ClientSet, nil).GetNotice(int(req.PageNum))
+	key := singleflight.Key(constants.SingleflightNoticePrefix, req.PageNum)
+	result, err := singleflight.Do(key, func() (noticeResult, error) {
+		list, total, err := service.NewCommonService(ctx, s.ClientSet, s.taskQueue).GetNotice(int(req.PageNum))
+		if err != nil {
+			return noticeResult{}, err
+		}
+		return noticeResult{list: list, total: total}, nil
+	})
 	resp.Base = base.BuildBaseResp(err)
 	if err != nil {
 		return resp, nil
 	}
-	resp.Notices = pack.BuildNoticeList(notices)
-	resp.Total = int64(total)
+	resp.Notices = pack.BuildNoticeList(result.list)
+	resp.Total = int64(result.total)
 	return resp, nil
 }
 
-func (s *CommonServiceImpl) GetContributorInfo(ctx context.Context, _ *common.GetContributorInfoRequest) (resp *common.GetContributorInfoResponse, err error) {
+func (s *CommonServiceImpl) GetJobFair(ctx context.Context, req *common.JobFairRequest) (resp *common.JobFairResponse, err error) {
+	resp = new(common.JobFairResponse)
+
+	key := singleflight.Key(constants.SingleflightJobFairPrefix, req.Month)
+	events, err := singleflight.Do(key, func() ([]*kitexmodel.JobFairEvent, error) {
+		return service.NewCommonService(ctx, s.ClientSet, s.taskQueue).GetJobFair(req.Month)
+	})
+	resp.Base = base.BuildBaseResp(err)
+	if err != nil {
+		return resp, nil
+	}
+	resp.Events = events
+	return resp, nil
+}
+
+func (s *CommonServiceImpl) GetContributorInfo(ctx context.Context,
+	_ *common.GetContributorInfoRequest,
+) (resp *common.GetContributorInfoResponse, err error) {
 	resp = new(common.GetContributorInfoResponse)
 	contributors, err := service.NewCommonService(ctx, s.ClientSet, nil).GetContributorInfo()
 	resp.Base = base.BuildBaseResp(err)
@@ -129,22 +179,141 @@ func (s *CommonServiceImpl) GetContributorInfo(ctx context.Context, _ *common.Ge
 
 func (s *CommonServiceImpl) GetToolboxConfig(ctx context.Context, req *common.GetToolboxConfigRequest) (resp *common.GetToolboxConfigResponse, err error) {
 	resp = new(common.GetToolboxConfigResponse)
-	Configs, err := service.NewCommonService(ctx, s.ClientSet, nil).GetToolboxConfig(ctx, req)
+	configs, err := service.NewCommonService(ctx, s.ClientSet, s.taskQueue).GetToolboxConfig(ctx, req)
 	resp.Base = base.BuildBaseResp(err)
 	if err != nil {
 		return resp, nil
 	}
-	resp.Config = pack.BuildToolboxConfigList(Configs)
+	resp.Config = pack.BuildToolboxConfigList(configs)
 	return resp, nil
 }
 
-func (s *CommonServiceImpl) PutToolboxConfig(ctx context.Context, req *common.PutToolboxConfigRequest) (resp *common.PutToolboxConfigResponse, err error) {
-	resp = new(common.PutToolboxConfigResponse)
-	config, err := service.NewCommonService(ctx, s.ClientSet, nil).PutToolboxConfig(ctx, req)
+func (s *CommonServiceImpl) CreateToolboxConfig(ctx context.Context,
+	req *common.CreateToolboxConfigRequest,
+) (resp *common.CreateToolboxConfigResponse, err error) {
+	resp = new(common.CreateToolboxConfigResponse)
+	config, err := service.NewCommonService(ctx, s.ClientSet, s.taskQueue).CreateToolboxConfig(
+		ctx,
+		req.Secret,
+		&model.ToolboxConfig{
+			ToolID:    req.ToolId,
+			Visible:   req.Visible,
+			Name:      req.Name,
+			Icon:      req.Icon,
+			Type:      req.Type,
+			Message:   req.Message,
+			Extra:     req.Extra,
+			StudentID: req.StudentId,
+			Platform:  req.Platform,
+			Version:   req.Version,
+		},
+	)
 	resp.Base = base.BuildBaseResp(err)
 	if err != nil {
 		return resp, nil
 	}
-	resp.ConfigId = &config.Id
+	resp.Config = pack.BuildToolboxConfigDetail(config)
+	return resp, nil
+}
+
+func (s *CommonServiceImpl) ListToolboxConfigs(ctx context.Context,
+	req *common.ListToolboxConfigsRequest,
+) (resp *common.ListToolboxConfigsResponse, err error) {
+	resp = new(common.ListToolboxConfigsResponse)
+	configs, total, err := service.NewCommonService(ctx, s.ClientSet, s.taskQueue).ListToolboxConfigs(
+		ctx,
+		req.Secret,
+		req.GetPageNum(),
+		req.GetPageSize(),
+		toolbox.ListToolboxConfigsFilter{
+			ToolID:     req.ToolId,
+			StudentID:  req.StudentId,
+			Platform:   req.Platform,
+			MinVersion: req.Version,
+		},
+	)
+	resp.Base = base.BuildBaseResp(err)
+	if err != nil {
+		return resp, nil
+	}
+	resp.Config = pack.BuildToolboxConfigDetailList(configs)
+	resp.Total = total
+	return resp, nil
+}
+
+func (s *CommonServiceImpl) GetToolboxConfigByID(ctx context.Context,
+	req *common.GetToolboxConfigByIDRequest,
+) (resp *common.GetToolboxConfigByIDResponse, err error) {
+	resp = new(common.GetToolboxConfigByIDResponse)
+	config, err := service.NewCommonService(ctx, s.ClientSet, s.taskQueue).GetToolboxConfigByID(ctx, req.Secret, req.ConfigId)
+	resp.Base = base.BuildBaseResp(err)
+	if err != nil {
+		return resp, nil
+	}
+	resp.Config = pack.BuildToolboxConfigDetail(config)
+	return resp, nil
+}
+
+func (s *CommonServiceImpl) UpdateToolboxConfig(ctx context.Context,
+	req *common.UpdateToolboxConfigRequest,
+) (resp *common.UpdateToolboxConfigResponse, err error) {
+	resp = new(common.UpdateToolboxConfigResponse)
+	config, err := service.NewCommonService(ctx, s.ClientSet, s.taskQueue).UpdateToolboxConfig(
+		ctx,
+		req.Secret,
+		req.ConfigId,
+		&model.ToolboxConfig{
+			ToolID:    req.ToolId,
+			Visible:   req.Visible,
+			Name:      req.Name,
+			Icon:      req.Icon,
+			Type:      req.Type,
+			Message:   req.Message,
+			Extra:     req.Extra,
+			StudentID: req.StudentId,
+			Platform:  req.Platform,
+			Version:   req.Version,
+		},
+	)
+	resp.Base = base.BuildBaseResp(err)
+	if err != nil {
+		return resp, nil
+	}
+	resp.Config = pack.BuildToolboxConfigDetail(config)
+	return resp, nil
+}
+
+func (s *CommonServiceImpl) DeleteToolboxConfig(ctx context.Context,
+	req *common.DeleteToolboxConfigRequest,
+) (resp *common.DeleteToolboxConfigResponse, err error) {
+	resp = new(common.DeleteToolboxConfigResponse)
+	err = service.NewCommonService(ctx, s.ClientSet, s.taskQueue).DeleteToolboxConfig(ctx, req.Secret, req.ConfigId)
+	resp.Base = base.BuildBaseResp(err)
+	return resp, nil
+}
+
+func (s *CommonServiceImpl) TracePing(ctx context.Context, req *common.TracePingRequest) (resp *common.TracePingResponse, err error) {
+	// log with trace context
+	logger.WithCtx(ctx).Info("RPC trace ping request received")
+
+	resp = new(common.TracePingResponse)
+	resp.Base = base.BuildSuccessResp()
+	resp.Message = "pong"
+	return resp, nil
+}
+
+func (s *CommonServiceImpl) GetSignedLocationApiUrl(
+	ctx context.Context,
+	req *common.GetSignedLocationApiUrlRequest,
+) (resp *common.GetSignedLocationApiUrlResponse, err error) {
+	resp = new(common.GetSignedLocationApiUrlResponse)
+
+	signedURL, headers, err := service.NewCommonService(ctx, s.ClientSet, s.taskQueue).GetSignedApiUrl(req.Location)
+	resp.Base = base.BuildBaseResp(err)
+	if err != nil {
+		return resp, nil
+	}
+	resp.SignedUrl = signedURL
+	resp.Headers = headers
 	return resp, nil
 }

@@ -25,7 +25,10 @@ import (
 	"github.com/west2-online/fzuhelper-server/kitex_gen/user"
 	"github.com/west2-online/fzuhelper-server/pkg/base"
 	metainfoContext "github.com/west2-online/fzuhelper-server/pkg/base/context"
+	"github.com/west2-online/fzuhelper-server/pkg/constants"
+	db "github.com/west2-online/fzuhelper-server/pkg/db/model"
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
+	"github.com/west2-online/fzuhelper-server/pkg/singleflight"
 	"github.com/west2-online/fzuhelper-server/pkg/taskqueue"
 	"github.com/west2-online/fzuhelper-server/pkg/utils"
 )
@@ -64,23 +67,23 @@ func (s *UserServiceImpl) GetUserInfo(ctx context.Context, request *user.GetUser
 		resp.Base = base.BuildBaseResp(errno.Errorf(errno.AuthErrorCode, "User.GetUserInfo: Get login data fail %v", err))
 		return resp, nil
 	}
-	if utils.IsGraduate(loginData.Id) {
-		info, err := service.NewUserService(ctx, s.ClientSet, s.taskQueue).GetUserInfoYjsy(loginData)
-		resp.Base = base.BuildBaseResp(err)
-		if err != nil {
-			return resp, nil
+	stuId := metainfoContext.ExtractIDFromLoginData(loginData)
+	isGraduate := utils.IsGraduate(loginData.Id)
+	key := singleflight.Key(constants.SingleflightUserInfoPrefix, stuId, isGraduate)
+
+	info, err := singleflight.Do(key, func() (*db.Student, error) {
+		svc := service.NewUserService(ctx, s.ClientSet, s.taskQueue)
+		if isGraduate {
+			return svc.GetUserInfoYjsy(loginData)
 		}
-		resp.Data = pack.BuildInfoResp(info)
-		return resp, nil
-	} else {
-		info, err := service.NewUserService(ctx, s.ClientSet, s.taskQueue).GetUserInfo(loginData)
-		resp.Base = base.BuildBaseResp(err)
-		if err != nil {
-			return resp, nil
-		}
-		resp.Data = pack.BuildInfoResp(info)
+		return svc.GetUserInfo(loginData)
+	})
+	resp.Base = base.BuildBaseResp(err)
+	if err != nil {
 		return resp, nil
 	}
+	resp.Data = pack.BuildInfoResp(info)
+	return resp, nil
 }
 
 // GetGetLoginDataForYJSY implements the UserServiceImpl interface.
@@ -143,7 +146,12 @@ func (s *UserServiceImpl) GetFriendList(ctx context.Context, request *user.GetFr
 		resp.Base = base.BuildBaseResp(errno.Errorf(errno.AuthErrorCode, "User.GetFriendList: Get login data fail %v", err))
 		return resp, nil
 	}
-	data, err := service.NewUserService(ctx, s.ClientSet, s.taskQueue).GetFriendList(loginData)
+	stuId := metainfoContext.ExtractIDFromLoginData(loginData)
+	key := singleflight.Key(constants.SingleflightFriendListPrefix, stuId)
+
+	data, err := singleflight.Do(key, func() ([]*model.UserFriendInfo, error) {
+		return service.NewUserService(ctx, s.ClientSet, s.taskQueue).GetFriendList(loginData)
+	})
 	resp.Base = base.BuildBaseResp(err)
 	if err != nil {
 		return resp, nil

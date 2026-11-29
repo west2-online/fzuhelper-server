@@ -30,6 +30,7 @@ const (
 	UserTableName                = "student"
 	UserRelationTableName        = "follow_relation"
 	CourseTableName              = "course"
+	ExamOfferingsTableName       = "exam_offerings"
 	TermTableName                = "term"
 	LaunchScreenTableName        = "launch_screen"
 	NoticeTableName              = "notice"
@@ -41,6 +42,7 @@ const (
 	FriendConfigTableName        = "friend_config"
 	CourseTeacherScoresTableName = "course_teacher_scores"
 	AutoAdjustCourseTableName    = "auto_adjust_course"
+	UserCustomCourseTableName    = "user_custom_courses"
 )
 
 // Biz

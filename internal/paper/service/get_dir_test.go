@@ -29,8 +29,8 @@ import (
 	"github.com/west2-online/fzuhelper-server/pkg/base"
 	"github.com/west2-online/fzuhelper-server/pkg/cache"
 	paperCache "github.com/west2-online/fzuhelper-server/pkg/cache/paper"
+	"github.com/west2-online/fzuhelper-server/pkg/cos"
 	"github.com/west2-online/fzuhelper-server/pkg/taskqueue"
-	"github.com/west2-online/fzuhelper-server/pkg/upyun"
 )
 
 func TestGetDir(t *testing.T) {
@@ -219,7 +219,7 @@ func TestGetDir(t *testing.T) {
 				}
 				return tc.mockCacheReturn, nil
 			}).Build()
-			mockey.Mock(upyun.GetDir).To(func(path string) (*model.UpYunFileDir, error) {
+			mockey.Mock(cos.GetDir).To(func(path string) (*model.UpYunFileDir, error) {
 				return tc.mockUpYunReturn, tc.expectError
 			}).Build()
 			mockey.Mock((*paperCache.CachePaper).SetFileDirCache).Return(tc.expectError).Build()

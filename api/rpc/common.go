@@ -38,7 +38,7 @@ func InitCommonRPC() {
 func GetCSSRPC(ctx context.Context, req *common.GetCSSRequest) (*[]byte, error) {
 	resp, err := commonClient.GetCSS(ctx, req)
 	if err != nil {
-		logger.Errorf("GetCSSRPC: RPC called failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("GetCSSRPC: RPC called failed: %v", err.Error())
 		return nil, errno.InternalServiceError.WithError(err)
 	}
 	if len(resp.Css) < 1 {
@@ -50,7 +50,7 @@ func GetCSSRPC(ctx context.Context, req *common.GetCSSRequest) (*[]byte, error) 
 func GetHtmlRPC(ctx context.Context, req *common.GetHtmlRequest) (*[]byte, error) {
 	resp, err := commonClient.GetHtml(ctx, req)
 	if err != nil {
-		logger.Errorf("GetHtmlRPC: RPC called failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("GetHtmlRPC: RPC called failed: %v", err.Error())
 		return nil, errno.InternalServiceError.WithError(err)
 	}
 	if len(resp.Html) < 1 {
@@ -62,7 +62,7 @@ func GetHtmlRPC(ctx context.Context, req *common.GetHtmlRequest) (*[]byte, error
 func GetUserAgreementRPC(ctx context.Context, req *common.GetUserAgreementRequest) (*[]byte, error) {
 	resp, err := commonClient.GetUserAgreement(ctx, req)
 	if err != nil {
-		logger.Errorf("GetUserAgreementRPC: RPC called failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("GetUserAgreementRPC: RPC called failed: %v", err.Error())
 		return nil, errno.InternalServiceError.WithError(err)
 	}
 	if len(resp.UserAgreement) < 1 {
@@ -74,7 +74,7 @@ func GetUserAgreementRPC(ctx context.Context, req *common.GetUserAgreementReques
 func GetTermsListRPC(ctx context.Context, req *common.TermListRequest) (*model.TermList, error) {
 	resp, err := commonClient.GetTermsList(ctx, req)
 	if err != nil {
-		logger.Errorf("GetTermsListRPC: RPC called failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("GetTermsListRPC: RPC called failed: %v", err.Error())
 		return nil, errno.InternalServiceError.WithError(err)
 	}
 	if err = utils.HandleBaseRespToErrno(resp.Base); err != nil {
@@ -86,7 +86,7 @@ func GetTermsListRPC(ctx context.Context, req *common.TermListRequest) (*model.T
 func GetTermRPC(ctx context.Context, req *common.TermRequest) (*model.TermInfo, error) {
 	resp, err := commonClient.GetTerm(ctx, req)
 	if err != nil {
-		logger.Errorf("GetTermRPC: RPC called failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("GetTermRPC: RPC called failed: %v", err.Error())
 		return nil, errno.InternalServiceError.WithError(err)
 	}
 	if err = utils.HandleBaseRespToErrno(resp.Base); err != nil {
@@ -98,7 +98,7 @@ func GetTermRPC(ctx context.Context, req *common.TermRequest) (*model.TermInfo, 
 func GetNoticesRPC(ctx context.Context, req *common.NoticeRequest) ([]*model.NoticeInfo, int64, error) {
 	resp, err := commonClient.GetNotices(ctx, req)
 	if err != nil {
-		logger.Errorf("GetNoticesRPC: RPC called failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("GetNoticesRPC: RPC called failed: %v", err.Error())
 		return nil, 0, errno.InternalServiceError.WithError(err)
 	}
 	if err = utils.HandleBaseRespToErrno(resp.Base); err != nil {
@@ -107,10 +107,22 @@ func GetNoticesRPC(ctx context.Context, req *common.NoticeRequest) ([]*model.Not
 	return resp.Notices, resp.Total, nil
 }
 
+func GetJobFairRPC(ctx context.Context, req *common.JobFairRequest) ([]*model.JobFairEvent, error) {
+	resp, err := commonClient.GetJobFair(ctx, req)
+	if err != nil {
+		logger.WithCtx(ctx).Errorf("GetJobFairRPC: RPC called failed: %v", err.Error())
+		return nil, errno.InternalServiceError.WithError(err)
+	}
+	if err = utils.HandleBaseRespToErrno(resp.Base); err != nil {
+		return nil, err
+	}
+	return resp.Events, nil
+}
+
 func GetContributorRPC(ctx context.Context, req *common.GetContributorInfoRequest) (*common.GetContributorInfoResponse, error) {
 	resp, err := commonClient.GetContributorInfo(ctx, req)
 	if err != nil {
-		logger.Errorf("GetContributorRPC: RPC called failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("GetContributorRPC: RPC called failed: %v", err.Error())
 		return nil, errno.InternalServiceError.WithError(err)
 	}
 	if err = utils.HandleBaseRespToErrno(resp.Base); err != nil {
@@ -122,7 +134,7 @@ func GetContributorRPC(ctx context.Context, req *common.GetContributorInfoReques
 func GetToolboxConfigRPC(ctx context.Context, req *common.GetToolboxConfigRequest) ([]*model.ToolboxConfig, error) {
 	resp, err := commonClient.GetToolboxConfig(ctx, req)
 	if err != nil {
-		logger.Errorf("GetToolboxConfigRPC: RPC called failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("GetToolboxConfigRPC: RPC called failed: %v", err.Error())
 		return nil, errno.InternalServiceError.WithError(err)
 	}
 	if err = utils.HandleBaseRespToErrno(resp.Base); err != nil {
@@ -131,14 +143,89 @@ func GetToolboxConfigRPC(ctx context.Context, req *common.GetToolboxConfigReques
 	return resp.Config, nil
 }
 
-func PutToolboxConfigRPC(ctx context.Context, req *common.PutToolboxConfigRequest) (*int64, error) {
-	resp, err := commonClient.PutToolboxConfig(ctx, req)
+func CreateToolboxConfigRPC(ctx context.Context, req *common.CreateToolboxConfigRequest) (*model.ToolboxConfigDetail, error) {
+	resp, err := commonClient.CreateToolboxConfig(ctx, req)
 	if err != nil {
-		logger.Errorf("PutToolboxConfigRPC: RPC called failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("CreateToolboxConfigRPC: RPC called failed: %v", err.Error())
 		return nil, errno.InternalServiceError.WithError(err)
 	}
 	if err = utils.HandleBaseRespToErrno(resp.Base); err != nil {
 		return nil, err
 	}
-	return resp.ConfigId, nil
+	return resp.Config, nil
+}
+
+func ListToolboxConfigsRPC(ctx context.Context, req *common.ListToolboxConfigsRequest) ([]*model.ToolboxConfigDetail, int64, error) {
+	resp, err := commonClient.ListToolboxConfigs(ctx, req)
+	if err != nil {
+		logger.WithCtx(ctx).Errorf("ListToolboxConfigsRPC: RPC called failed: %v", err.Error())
+		return nil, 0, errno.InternalServiceError.WithError(err)
+	}
+	if err = utils.HandleBaseRespToErrno(resp.Base); err != nil {
+		return nil, 0, err
+	}
+	return resp.Config, resp.Total, nil
+}
+
+func GetToolboxConfigByIDRPC(ctx context.Context, req *common.GetToolboxConfigByIDRequest) (*model.ToolboxConfigDetail, error) {
+	resp, err := commonClient.GetToolboxConfigByID(ctx, req)
+	if err != nil {
+		logger.WithCtx(ctx).Errorf("GetToolboxConfigByIDRPC: RPC called failed: %v", err.Error())
+		return nil, errno.InternalServiceError.WithError(err)
+	}
+	if err = utils.HandleBaseRespToErrno(resp.Base); err != nil {
+		return nil, err
+	}
+	return resp.Config, nil
+}
+
+func UpdateToolboxConfigRPC(ctx context.Context, req *common.UpdateToolboxConfigRequest) (*model.ToolboxConfigDetail, error) {
+	resp, err := commonClient.UpdateToolboxConfig(ctx, req)
+	if err != nil {
+		logger.WithCtx(ctx).Errorf("UpdateToolboxConfigRPC: RPC called failed: %v", err.Error())
+		return nil, errno.InternalServiceError.WithError(err)
+	}
+	if err = utils.HandleBaseRespToErrno(resp.Base); err != nil {
+		return nil, err
+	}
+	return resp.Config, nil
+}
+
+func DeleteToolboxConfigRPC(ctx context.Context, req *common.DeleteToolboxConfigRequest) error {
+	resp, err := commonClient.DeleteToolboxConfig(ctx, req)
+	if err != nil {
+		logger.WithCtx(ctx).Errorf("DeleteToolboxConfigRPC: RPC called failed: %v", err.Error())
+		return errno.InternalServiceError.WithError(err)
+	}
+	return utils.HandleBaseRespToErrno(resp.Base)
+}
+
+func TracePingRPC(ctx context.Context, req *common.TracePingRequest) (string, error) {
+	resp, err := commonClient.TracePing(ctx, req)
+	if err != nil {
+		logger.WithCtx(ctx).Errorf("TracePingRPC: RPC called failed: %v", err.Error())
+		return "", errno.InternalServiceError.WithError(err)
+	}
+	if err = utils.HandleBaseRespToErrno(resp.Base); err != nil {
+		return "", err
+	}
+	return resp.Message, nil
+}
+
+func GetSignedLocationApiUrlRPC(ctx context.Context, req *common.GetSignedLocationApiUrlRequest) (string, map[string]string, error) {
+	resp, err := commonClient.GetSignedLocationApiUrl(ctx, req)
+	if err != nil {
+		logger.WithCtx(ctx).Errorf("GetSignedLocationApiUrlRPC: RPC called failed: %v", err.Error())
+		return "", nil, errno.InternalServiceError.WithError(err)
+	}
+	if resp == nil {
+		return "", nil, errno.InternalServiceError.WithMessage("GetSignedLocationApiUrlRPC: RPC response is nil")
+	}
+	signedURL := resp.SignedUrl
+	headers := resp.Headers
+
+	if err = utils.HandleBaseRespToErrno(resp.Base); err != nil {
+		return "", nil, err
+	}
+	return signedURL, headers, err
 }

@@ -20,6 +20,7 @@ package main
 
 import (
 	"context"
+	"time"
 
 	sentinel "github.com/alibaba/sentinel-golang/api"
 	"github.com/alibaba/sentinel-golang/core/flow"
@@ -31,27 +32,40 @@ import (
 	"github.com/hertz-contrib/opensergo/sentinel/adapter"
 
 	"github.com/west2-online/fzuhelper-server/api/mcp"
+	"github.com/west2-online/fzuhelper-server/api/mw/monitor"
+
+	hertztracing "github.com/hertz-contrib/obs-opentelemetry/tracing"
 
 	"github.com/west2-online/fzuhelper-server/api/router"
 	"github.com/west2-online/fzuhelper-server/api/rpc"
 	"github.com/west2-online/fzuhelper-server/config"
+	"github.com/west2-online/fzuhelper-server/pkg/base"
 	"github.com/west2-online/fzuhelper-server/pkg/constants"
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
 	"github.com/west2-online/fzuhelper-server/pkg/logger"
+	"github.com/west2-online/fzuhelper-server/pkg/tracing"
 	"github.com/west2-online/fzuhelper-server/pkg/utils"
 )
 
-var serviceName = constants.ApiServiceName
+var (
+	serviceName = constants.ApiServiceName
+	clientSet   *base.ClientSet
+)
 
 func init() {
 	config.Init(serviceName)
 	logger.Init(serviceName, config.GetLoggerLevel())
 	// eshook.InitLoggerWithHook(serviceName)
+	clientSet = base.NewClientSet(base.WithRedisClient(constants.RedisDBAPI))
 	rpc.Init()
 }
 
 func main() {
 	var err error
+
+	// Open Telemetry provider
+	shutdown := tracing.NewOtelProvider(serviceName, config.Otel.Endpoint)
+	tracer, traceCfg := hertztracing.NewServerTracer()
 
 	// get available port from config set
 	listenAddr, err := utils.GetAvailablePort()
@@ -60,11 +74,29 @@ func main() {
 	}
 
 	h := server.New(
+		server.WithNetwork("tcp4"),
 		server.WithHostPorts(listenAddr),
 		server.WithH2C(true),
 		server.WithHandleMethodNotAllowed(true),
 		server.WithMaxRequestBodySize(1<<31),
+		tracer,
 	)
+
+	// register otel provider shutdown hook
+	h.OnShutdown = append(h.OnShutdown, func(ctx context.Context) {
+		tracing.ProviderShutdownWithContext(shutdown, ctx,
+			"Api: otel provider shutdown error: %v")()
+	})
+
+	// Tracing
+	h.Use(hertztracing.ServerMiddleware(traceCfg))
+
+	// API monitor
+	stopAPIMonitor := monitor.StartAPIMonitor(apiMonitorConfig())
+	h.OnShutdown = append(h.OnShutdown, func(ctx context.Context) {
+		stopAPIMonitor(ctx)
+	})
+	h.Use(monitor.APIMonitorMiddleware())
 
 	// register http2 server factory
 	h.AddProtocol("h2", factory.NewServerFactory())
@@ -88,18 +120,48 @@ func main() {
 	))
 
 	// MCP 封装后，本质变成了路由 + Handler
-	proxy := mcp.CreateMCPProxy()
+	proxy := mcp.CreateMCPProxy(clientSet.CacheClient.MCP)
 
 	router.Register(h, proxy)
 	h.Spin()
 }
 
 func recoveryHandler(ctx context.Context, c *app.RequestContext, err interface{}, stack []byte) {
+	monitor.MarkAPIMonitorPanic(ctx, c)
 	logger.Errorf("[Recovery] InternalServiceError err=%v\n stack=%s\n", err, stack)
 	c.JSON(consts.StatusInternalServerError, map[string]interface{}{
 		"code":    errno.InternalServiceErrorCode,
 		"message": "内部服务错误，请稍后再试",
 	})
+}
+
+// 初始化对应对应的配置文件
+func apiMonitorConfig() monitor.MonitorConfig {
+	cfg := config.APIMonitor
+	if cfg == nil {
+		return monitor.MonitorConfig{}
+	}
+
+	routeBlacklist := make(map[string]struct{}, len(cfg.RouteBlacklist))
+	for _, route := range cfg.RouteBlacklist {
+		routeBlacklist[route] = struct{}{}
+	}
+
+	codeBlacklist := make(map[int64]struct{}, len(cfg.CodeBlacklist))
+	for _, code := range cfg.CodeBlacklist {
+		codeBlacklist[code] = struct{}{}
+	}
+
+	return monitor.MonitorConfig{
+		Enabled:        cfg.Enabled,
+		Window:         time.Duration(cfg.WindowSeconds) * time.Second,
+		CheckInterval:  time.Duration(cfg.CheckIntervalSeconds) * time.Second,
+		Threshold:      cfg.ErrorRateThreshold,
+		MinRequests:    cfg.MinRequests,
+		Cooldown:       time.Duration(cfg.AlertCooldownSeconds) * time.Second,
+		RouteBlacklist: routeBlacklist,
+		CodeBlacklist:  codeBlacklist,
+	}
 }
 
 func initSentinel() {

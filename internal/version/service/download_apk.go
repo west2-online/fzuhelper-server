@@ -20,12 +20,12 @@ import (
 	"github.com/bytedance/sonic"
 
 	"github.com/west2-online/fzuhelper-server/internal/version/pack"
+	"github.com/west2-online/fzuhelper-server/pkg/cos"
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
-	"github.com/west2-online/fzuhelper-server/pkg/upyun"
 )
 
 func (s *VersionService) DownloadReleaseApk() (string, error) {
-	jsonBytes, err := upyun.URlGetFile(upyun.JoinFileName(releaseVersionFileName))
+	jsonBytes, err := cos.URlGetFile(cos.JoinFileName(releaseVersionFileName))
 	if err != nil {
 		return "", errno.Errorf(errno.InternalServiceErrorCode, "Version.DownloadReleaseApk error:%v", err)
 	}
@@ -38,7 +38,7 @@ func (s *VersionService) DownloadReleaseApk() (string, error) {
 }
 
 func (s *VersionService) DownloadBetaApk() (string, error) {
-	jsonBytes, err := upyun.URlGetFile(upyun.JoinFileName(betaVersionFileName))
+	jsonBytes, err := cos.URlGetFile(cos.JoinFileName(betaVersionFileName))
 	if err != nil {
 		return "", errno.Errorf(errno.InternalServiceErrorCode, "Version.DownloadBetaApk error:%v", err)
 	}

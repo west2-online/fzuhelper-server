@@ -23,6 +23,7 @@ import (
 	"github.com/west2-online/fzuhelper-server/pkg/base"
 	"github.com/west2-online/fzuhelper-server/pkg/constants"
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
+	"github.com/west2-online/fzuhelper-server/pkg/logger"
 	"github.com/west2-online/fzuhelper-server/pkg/taskqueue"
 	"github.com/west2-online/jwch"
 )
@@ -31,18 +32,26 @@ func (s *CommonService) GetTermList() (*jwch.SchoolCalendar, error) {
 	if s.cache.IsKeyExist(s.ctx, constants.TermListKey) {
 		list, err := s.cache.Common.GetTermListCache(s.ctx, constants.TermListKey)
 		if err != nil {
+			logger.WithCtx(s.ctx).Errorf("Common.GetTermList: term list cache read failed, key=%s, err=%v", constants.TermListKey, err)
 			return nil, errno.ErrNoWithPreMessage(err, "Common.GetTermList: Get term list cache failed")
 		}
-		return list, nil
+		if list != nil && len(list.Terms) > 0 {
+			return list, nil
+		}
 	}
 
+	// 校历页面不需要鉴权
 	calendar, err := jwch.NewStudent().GetSchoolCalendar()
 	if err = base.HandleJwchError(err); err != nil {
+		logger.WithCtx(s.ctx).Errorf("Common.GetTermList: fetch school calendar failed, err=%v", err)
 		return nil, errno.ErrNoWithPreMessage(err, "Common.GetTermList: Get term list failed")
 	}
-	s.taskQueue.Add(fmt.Sprintf("setTermListCache:%s", constants.TermListKey), taskqueue.QueueTask{Execute: func() error {
-		return s.cache.Common.SetTermListCache(s.ctx, constants.TermListKey, calendar)
-	}})
+	go func() {
+		err = s.cache.Common.SetTermListCache(s.ctx, constants.TermListKey, calendar)
+		if err != nil {
+			logger.Errorf("service.GetTermList: set term list cache failed %v", err)
+		}
+	}()
 
 	return calendar, nil
 }

@@ -443,11 +443,6 @@ func _gettoolboxconfigMw() []app.HandlerFunc {
 	return nil
 }
 
-func _puttoolboxconfigMw() []app.HandlerFunc {
-	// your code...
-	return nil
-}
-
 func _creditMw() []app.HandlerFunc {
 	// your code...
 	return nil
@@ -584,7 +579,84 @@ func _updateadjustcourseMw() []app.HandlerFunc {
 	return nil
 }
 
+func _upsertcustomcourseMw() []app.HandlerFunc {
+	return []app.HandlerFunc{
+		mw.Auth(),
+		mw.GetHeaderParams(),
+	}
+}
+
+func _deletecustomcourseMw() []app.HandlerFunc {
+	return []app.HandlerFunc{
+		mw.Auth(),
+		mw.GetHeaderParams(),
+	}
+}
+
 func _getautoadjustcourselistMw() []app.HandlerFunc {
+	// your code...
+	return nil
+}
+
+func _getsignedlocationapiurlMw() []app.HandlerFunc {
+	// your code...
+	return []app.HandlerFunc{
+		mw.Auth(),
+		mw.GetHeaderParams(),
+	}
+}
+
+func _configMw() []app.HandlerFunc {
+	// your code...
+	return nil
+}
+
+func _configsMw() []app.HandlerFunc {
+	// your code...
+	return nil
+}
+
+func _listtoolboxconfigsMw() []app.HandlerFunc {
+	// your code...
+	return nil
+}
+
+func _deletetoolboxconfigMw() []app.HandlerFunc {
+	// your code...
+	return nil
+}
+
+func _gettoolboxconfigbyidMw() []app.HandlerFunc {
+	// your code...
+	return nil
+}
+
+func _updatetoolboxconfigMw() []app.HandlerFunc {
+	// your code...
+	return nil
+}
+
+func _createtoolboxconfigMw() []app.HandlerFunc {
+	// your code...
+	return nil
+}
+
+func _listimageMw() []app.HandlerFunc {
+	// your code...
+	return nil
+}
+
+func _course1Mw() []app.HandlerFunc {
+	// your code...
+	return nil
+}
+
+func _getcourselistv2Mw() []app.HandlerFunc {
+	// your code...
+	return nil
+}
+
+func _getjobfairMw() []app.HandlerFunc {
 	// your code...
 	return nil
 }

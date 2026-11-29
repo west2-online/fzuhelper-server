@@ -152,3 +152,18 @@ func (s *LaunchScreenServiceImpl) AddImagePointTime(ctx context.Context, req *la
 	resp.Base = base.BuildBaseResp(err)
 	return resp, nil
 }
+
+// ListImage implements the LaunchScreenServiceImpl interface.
+func (s *LaunchScreenServiceImpl) ListImage(ctx context.Context, req *launch_screen.ListImageRequest) (
+	resp *launch_screen.ListImageResponse, err error,
+) {
+	resp = new(launch_screen.ListImageResponse)
+	pictureList, total, err := service.NewLaunchScreenService(ctx, s.ClientSet).ListImage(req)
+	resp.Base = base.BuildBaseResp(err)
+	if err != nil {
+		return resp, nil
+	}
+	resp.PictureList = pack.BuildImagesResp(pictureList)
+	resp.Total = &total
+	return resp, nil
+}

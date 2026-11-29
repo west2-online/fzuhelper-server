@@ -20,8 +20,11 @@ import (
 	"context"
 
 	"github.com/west2-online/fzuhelper-server/internal/paper/service"
+	"github.com/west2-online/fzuhelper-server/kitex_gen/model"
 	"github.com/west2-online/fzuhelper-server/kitex_gen/paper"
 	"github.com/west2-online/fzuhelper-server/pkg/base"
+	"github.com/west2-online/fzuhelper-server/pkg/constants"
+	"github.com/west2-online/fzuhelper-server/pkg/singleflight"
 	"github.com/west2-online/fzuhelper-server/pkg/taskqueue"
 )
 
@@ -41,8 +44,11 @@ func NewPaperService(clientSet *base.ClientSet, taskQueue taskqueue.TaskQueue) *
 // ListDirFiles implements the PaperServiceImpl interface.
 func (s *PaperServiceImpl) ListDirFiles(ctx context.Context, req *paper.ListDirFilesRequest) (resp *paper.ListDirFilesResponse, err error) {
 	resp = new(paper.ListDirFilesResponse)
+	key := singleflight.Key(constants.SingleflightPaperDirPrefix, req.Path)
 
-	fileDir, err := service.NewPaperService(ctx, s.ClientSet, s.taskQueue).GetDir(req)
+	fileDir, err := singleflight.Do(key, func() (*model.UpYunFileDir, error) {
+		return service.NewPaperService(ctx, s.ClientSet, s.taskQueue).GetDir(req)
+	})
 	resp.Base = base.BuildBaseResp(err)
 	if err != nil {
 		return resp, nil

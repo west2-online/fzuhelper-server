@@ -35,7 +35,7 @@ func (s *UserService) ReorderFriendList(loginData *loginmodel.LoginData, friendI
 	userFriendKey := fmt.Sprintf("user_friends:%v", stuId)
 	if s.cache.IsKeyExist(s.ctx, userFriendKey) {
 		if err := s.cache.User.InvalidateFriendListCache(s.ctx, stuId); err != nil {
-			logger.Errorf("service.ReorderFriendList: delete cache failed: %v", err)
+			logger.WithCtx(s.ctx).Errorf("service.ReorderFriendList: delete cache failed: %v", err)
 		}
 	}
 

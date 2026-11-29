@@ -17,6 +17,7 @@ limitations under the License.
 package pack
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/west2-online/fzuhelper-server/kitex_gen/model"
@@ -26,12 +27,22 @@ import (
 	"github.com/west2-online/yjsy"
 )
 
-func normalizeCourseLocation(location string) string {
-	if location == "旗山物理实验教学中心" || location == "铜盘教学楼" {
+func normalizeCourseLocation(location string, isGraduate bool) string {
+	if isGraduate {
 		return location
 	}
 
-	// 去除 {铜盘,旗山} 前缀
+	if location == "旗山物理实验教学中心" || location == "铜盘教学楼" || strings.HasPrefix(location, "晋江校区") {
+		return location
+	}
+
+	if remark, ok := constants.CourseLocationRemarks[location]; ok {
+		location = fmt.Sprintf("%s（%s）", location, remark)
+	}
+
+	// 非研究生 去除 {铜盘,旗山,晋江} 前缀
+	// 先去晋江的前缀 以防晋江楼被误删
+	location = strings.TrimPrefix(location, "晋江")
 	location = strings.TrimPrefix(location, "铜盘")
 	location = strings.TrimPrefix(location, "旗山")
 
@@ -40,7 +51,7 @@ func normalizeCourseLocation(location string) string {
 
 func buildScheduleRule(scheduleRule jwch.CourseScheduleRule) *model.CourseScheduleRule {
 	return &model.CourseScheduleRule{
-		Location:   normalizeCourseLocation(scheduleRule.Location),
+		Location:   normalizeCourseLocation(scheduleRule.Location, false),
 		StartClass: int64(scheduleRule.StartClass),
 		EndClass:   int64(scheduleRule.EndClass),
 		StartWeek:  int64(scheduleRule.StartWeek),
@@ -60,6 +71,29 @@ func buildScheduleRules(scheduleRules []jwch.CourseScheduleRule) []*model.Course
 	return res
 }
 
+func buildAdjustRule(adjustRule jwch.CourseAdjustRule) *model.CourseAdjustRule {
+	return &model.CourseAdjustRule{
+		OldWeek:        int64(adjustRule.OldWeek),
+		OldDay:         int64(adjustRule.OldWeekday),
+		OldStartClass:  int64(adjustRule.OldStartClass),
+		OldEndClass:    int64(adjustRule.OldEndClass),
+		Canceled:       adjustRule.Canceled,
+		NewWeek_:       int64(adjustRule.NewWeek),
+		NewDay_:        int64(adjustRule.NewWeekday),
+		NewStartClass_: int64(adjustRule.NewStartClass),
+		NewEndClass_:   int64(adjustRule.NewEndClass),
+		NewLocation_:   normalizeCourseLocation(adjustRule.NewLocation, false),
+	}
+}
+
+func buildAdjustRules(adjustRules []jwch.CourseAdjustRule) []*model.CourseAdjustRule {
+	var res []*model.CourseAdjustRule
+	for _, adjustRule := range adjustRules {
+		res = append(res, buildAdjustRule(adjustRule))
+	}
+	return res
+}
+
 func BuildCourse(courses []*jwch.Course) []*model.Course {
 	var courseList []*model.Course
 	for _, course := range courses {
@@ -69,6 +103,7 @@ func BuildCourse(courses []*jwch.Course) []*model.Course {
 			Lessonplan:       course.LessonPlan,
 			Teacher:          course.Teacher,
 			ScheduleRules:    buildScheduleRules(course.ScheduleRules),
+			AdjustRules:      buildAdjustRules(course.AdjustRules),
 			RawScheduleRules: course.RawScheduleRules,
 			RawAdjust:        course.RawAdjust,
 			Remark:           course.Remark,
@@ -90,7 +125,7 @@ func GetTop2Terms(term *jwch.Term) *jwch.Term {
 
 func buildScheduleRuleYjsy(scheduleRule yjsy.CourseScheduleRule) *model.CourseScheduleRule {
 	return &model.CourseScheduleRule{
-		Location:   normalizeCourseLocation(scheduleRule.Location),
+		Location:   normalizeCourseLocation(scheduleRule.Location, true),
 		StartClass: int64(scheduleRule.StartClass),
 		EndClass:   int64(scheduleRule.EndClass),
 		StartWeek:  int64(scheduleRule.StartWeek),

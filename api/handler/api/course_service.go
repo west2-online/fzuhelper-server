@@ -23,7 +23,6 @@ import (
 
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/cloudwego/hertz/pkg/protocol/consts"
-
 	"github.com/west2-online/fzuhelper-server/api/model/api"
 	"github.com/west2-online/fzuhelper-server/api/mw"
 	"github.com/west2-online/fzuhelper-server/api/pack"
@@ -45,7 +44,7 @@ func GetCourseList(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 
-	courseList, err := rpc.GetCourseListRPC(ctx, &course.CourseListRequest{
+	res, err := rpc.GetCourseListRPC(ctx, &course.CourseListRequest{
 		Term:      req.Term,
 		IsRefresh: req.IsRefresh,
 	})
@@ -54,7 +53,7 @@ func GetCourseList(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 	resp := new(api.CourseListResponse)
-	resp.Data = pack.BuildCourseList(courseList)
+	resp.Data = pack.BuildCourseList(res.Data)
 	pack.RespList(c, resp.Data)
 }
 
@@ -115,7 +114,13 @@ func GetCalendar(ctx context.Context, c *app.RequestContext) {
 	}
 
 	// 签发 calendar token，并包含学号
-	token, err := mw.CreateToken(constants.TypeCalendarToken, utils.RemoveUndergraduatePrefix(loginData.Id))
+	// 研究生前缀0需要保留，要不然构式逻辑会导致后面不知道他是不是研究生
+	var token string
+	if utils.IsGraduate(loginData.Id) {
+		token, err = mw.CreateToken(constants.TypeCalendarToken, loginData.Id)
+	} else {
+		token, err = mw.CreateToken(constants.TypeCalendarToken, utils.RemoveUndergraduatePrefix(loginData.Id))
+	}
 	if err != nil {
 		pack.RespError(c, errno.AuthError.WithError(err))
 		return
@@ -190,4 +195,82 @@ func UpdateAdjustCourse(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 	pack.RespSuccess(c)
+}
+
+// UpsertCustomCourse 新增或更新自定义课程
+// @router /api/v1/course/custom [PUT]
+func UpsertCustomCourse(ctx context.Context, c *app.RequestContext) {
+	var req api.UpsertCustomCourseRequest
+	var err error
+	err = c.BindAndValidate(&req)
+	if err != nil {
+		pack.RespError(c, errno.ParamError.WithError(err))
+		return
+	}
+	if req.Course == nil ||
+		req.Course.StartClass < 1 || req.Course.EndClass < req.Course.StartClass ||
+		req.Course.StartWeek < 1 || req.Course.EndWeek < req.Course.StartWeek ||
+		req.Course.EndClass > 11 || req.Course.Weekday < 1 || req.Course.Weekday > 7 {
+		pack.RespError(c, errno.ParamError)
+		return
+	}
+
+	res, err := rpc.UpsertCustomCourseRPC(ctx, &course.UpsertCustomCourseRequest{
+		Term:   req.Term,
+		Course: pack.BuildCustomCourseItemForRPC(req.Course),
+	})
+	if err != nil {
+		pack.RespError(c, err)
+		return
+	}
+
+	pack.RespData(c, res.CourseId)
+}
+
+// DeleteCustomCourse 删除自定义课程
+// @router /api/v1/course/custom [DELETE]
+func DeleteCustomCourse(ctx context.Context, c *app.RequestContext) {
+	var req api.DeleteCustomCourseRequest
+	var err error
+	err = c.BindAndValidate(&req)
+	if err != nil {
+		pack.RespError(c, errno.ParamError.WithError(err))
+		return
+	}
+
+	err = rpc.DeleteCustomCourseRPC(ctx, &course.DeleteCustomCourseRequest{
+		CourseId: req.CourseID,
+	})
+	if err != nil {
+		pack.RespError(c, err)
+		return
+	}
+
+	pack.RespSuccess(c)
+}
+
+// GetCourseListV2 .
+// @router /api/v2/jwch/course/list [GET]
+func GetCourseListV2(ctx context.Context, c *app.RequestContext) {
+	var req api.CourseListV2Request
+	var err error
+
+	err = c.BindAndValidate(&req)
+	if err != nil {
+		pack.RespError(c, errno.ParamError.WithError(err))
+		return
+	}
+
+	res, err := rpc.GetCourseListRPC(ctx, &course.CourseListRequest{
+		Term:      req.Term,
+		IsRefresh: req.IsRefresh,
+	})
+	if err != nil {
+		pack.RespError(c, err)
+		return
+	}
+
+	resp := new(api.CourseListV2Response)
+	resp.Data = pack.BuildCourseListV2(res.Data, res.CustomCourses)
+	pack.RespData(c, resp.Data)
 }

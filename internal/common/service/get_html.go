@@ -17,12 +17,12 @@ limitations under the License.
 package service
 
 import (
+	"github.com/west2-online/fzuhelper-server/pkg/cos"
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
-	"github.com/west2-online/fzuhelper-server/pkg/upyun"
 )
 
 func (s *CommonService) GetHtml() (*[]byte, error) {
-	jsonBytes, err := upyun.URlGetFile(upyun.JoinFileName(htmlFileName))
+	jsonBytes, err := cos.URlGetFile(cos.JoinFileName(htmlFileName))
 	if err != nil {
 		return nil, errno.ErrNoWithPreMessage(err, "Common.GetHtml: Get HTML failed")
 	}

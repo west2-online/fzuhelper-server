@@ -20,8 +20,10 @@ package api
 
 import (
 	"context"
+	"errors"
 
 	"github.com/cloudwego/hertz/pkg/app"
+	"github.com/west2-online/fzuhelper-server/pkg/constants"
 
 	"github.com/west2-online/fzuhelper-server/api/model/api"
 	"github.com/west2-online/fzuhelper-server/api/pack"
@@ -284,11 +286,16 @@ func MobileGetImage(ctx context.Context, c *app.RequestContext) {
 		Device:    req.Device,
 	})
 	if err != nil {
+		// 缓存无开屏页
+		if errors.Is(err, errno.NoRunningPictureError) {
+			pack.SetPublicCache(c, constants.LaunchScreenExpire)
+		}
 		pack.RespError(c, err)
 		return
 	}
 	resp.PictureList = pack.BuildLaunchScreenList(respImageList)
 
+	pack.SetPublicCache(c, constants.LaunchScreenExpire)
 	pack.RespList(c, resp.PictureList)
 }
 
@@ -316,4 +323,39 @@ func AddImagePointTime(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 	pack.RespSuccess(c)
+}
+
+// ListImage .
+// @Summary ListImage
+// @Description get launch_screen image list (for admin)
+// @Accept json/form
+// @Produce json
+// @Param secret query string true "操作密钥"
+// @Param page_num query int false "页码"
+// @Param page_size query int false "每页数量"
+// @router /api/v1/launch-screen/image/list [GET]
+func ListImage(ctx context.Context, c *app.RequestContext) {
+	var err error
+	var req api.ListImageRequest
+	err = c.BindAndValidate(&req)
+	if err != nil {
+		pack.RespError(c, errno.ParamError.WithError(err))
+		return
+	}
+
+	resp := new(api.ListImageResponse)
+
+	respImageList, total, err := rpc.ListImageRPC(ctx, &launch_screen.ListImageRequest{
+		Secret:   req.Secret,
+		PageNum:  req.PageNum,
+		PageSize: req.PageSize,
+	})
+	if err != nil {
+		pack.RespError(c, err)
+		return
+	}
+	resp.Images = pack.BuildLaunchScreenList(respImageList)
+	resp.Total = total
+
+	pack.RespList(c, resp)
 }

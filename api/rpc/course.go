@@ -35,22 +35,23 @@ func InitCourseRPC() {
 	courseClient = *c
 }
 
-func GetCourseListRPC(ctx context.Context, req *course.CourseListRequest) (courses []*model.Course, err error) {
+func GetCourseListRPC(ctx context.Context, req *course.CourseListRequest) (*course.CourseListResponse, error) {
 	resp, err := courseClient.GetCourseList(ctx, req)
 	if err != nil {
-		logger.Errorf("GetCourseListRPC: RPC called failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("GetCourseListRPC: RPC called failed: %v", err.Error())
 		return nil, errno.InternalServiceError.WithError(err)
 	}
 	if err = utils.HandleBaseRespToErrno(resp.Base); err != nil {
 		return nil, err
 	}
-	return resp.Data, nil
+
+	return resp, nil
 }
 
 func GetCourseTermsListRPC(ctx context.Context, req *course.TermListRequest) ([]string, error) {
 	resp, err := courseClient.GetTermList(ctx, req)
 	if err != nil {
-		logger.Errorf("GetTermListRPC: RPC called failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("GetTermListRPC: RPC called failed: %v", err.Error())
 		return nil, errno.InternalServiceError.WithError(err)
 	}
 	if err = utils.HandleBaseRespToErrno(resp.Base); err != nil {
@@ -62,7 +63,7 @@ func GetCourseTermsListRPC(ctx context.Context, req *course.TermListRequest) ([]
 func GetCalendarRPC(ctx context.Context, req *course.GetCalendarRequest) ([]byte, error) {
 	resp, err := courseClient.GetCalendar(ctx, req)
 	if err != nil {
-		logger.Errorf("GetCalendarRPC: RPC called failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("GetCalendarRPC: RPC called failed: %v", err.Error())
 		return nil, errno.InternalServiceError.WithError(err)
 	}
 	if err = utils.HandleBaseRespToErrno(resp.Base); err != nil {
@@ -74,7 +75,7 @@ func GetCalendarRPC(ctx context.Context, req *course.GetCalendarRequest) ([]byte
 func GetLocateDateRPC(ctx context.Context, req *course.GetLocateDateRequest) (*model.LocateDate, error) {
 	resp, err := courseClient.GetLocateDate(ctx, req)
 	if err != nil {
-		logger.Errorf("GetLocateDateRPC: RPC called failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("GetLocateDateRPC: RPC called failed: %v", err.Error())
 		return nil, errno.InternalServiceError.WithError(err)
 	}
 	if err = utils.HandleBaseRespToErrno(resp.Base); err != nil {
@@ -86,7 +87,7 @@ func GetLocateDateRPC(ctx context.Context, req *course.GetLocateDateRequest) (*m
 func GetFriendCourseRPC(ctx context.Context, req *course.GetFriendCourseRequest) (courses []*model.Course, err error) {
 	resp, err := courseClient.GetFriendCourse(ctx, req)
 	if err != nil {
-		logger.Errorf("GetFriendCourseRPC: RPC called failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("GetFriendCourseRPC: RPC called failed: %v", err.Error())
 		return nil, errno.InternalServiceError.WithError(err)
 	}
 	if err = utils.HandleBaseRespToErrno(resp.Base); err != nil {
@@ -98,7 +99,7 @@ func GetFriendCourseRPC(ctx context.Context, req *course.GetFriendCourseRequest)
 func GetAutoAdjustCourseListRPC(ctx context.Context, req *course.GetAutoAdjustCourseListRequest) (adjustCourses []*model.AdjustCourse, err error) {
 	resp, err := courseClient.GetAutoAdjustCourseList(ctx, req)
 	if err != nil {
-		logger.Errorf("GetAutoAdjustCourseListRPC: RPC called failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("GetAutoAdjustCourseListRPC: RPC called failed: %v", err.Error())
 		return nil, errno.InternalServiceError.WithError(err)
 	}
 	if err = utils.HandleBaseRespToErrno(resp.Base); err != nil {
@@ -111,11 +112,35 @@ func GetAutoAdjustCourseListRPC(ctx context.Context, req *course.GetAutoAdjustCo
 func UpdateAutoAdjustCourseRPC(ctx context.Context, req *course.UpdateAdjustCourseRequest) (err error) {
 	resp, err := courseClient.UpdateAdjustCourse(ctx, req)
 	if err != nil {
-		logger.Errorf("UpdateAutoAdjustCourseRPC: RPC called failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("UpdateAutoAdjustCourseRPC: RPC called failed: %v", err.Error())
 		return errno.InternalServiceError.WithError(err)
 	}
 	if err = utils.HandleBaseRespToErrno(resp.Base); err != nil {
 		return err
+	}
+	return nil
+}
+
+func UpsertCustomCourseRPC(ctx context.Context, req *course.UpsertCustomCourseRequest) (*course.UpsertCustomCourseResponse, error) {
+	resp, err := courseClient.UpsertCustomCourse(ctx, req)
+	if err != nil {
+		logger.WithCtx(ctx).Errorf("UpsertCustomCourseRPC: RPC called failed: %v", err.Error())
+		return nil, errno.InternalServiceError.WithError(err)
+	}
+	if err = utils.HandleBaseRespToErrno(resp.Base); err != nil {
+		return nil, errno.BizError.WithMessage("保存自定义课程失败: " + resp.Base.Msg)
+	}
+	return resp, nil
+}
+
+func DeleteCustomCourseRPC(ctx context.Context, req *course.DeleteCustomCourseRequest) error {
+	resp, err := courseClient.DeleteCustomCourse(ctx, req)
+	if err != nil {
+		logger.WithCtx(ctx).Errorf("DeleteCustomCourseRPC: RPC called failed: %v", err.Error())
+		return errno.InternalServiceError.WithError(err)
+	}
+	if err = utils.HandleBaseRespToErrno(resp.Base); err != nil {
+		return errno.BizError.WithMessage("删除自定义课程失败: " + resp.Base.Msg)
 	}
 	return nil
 }

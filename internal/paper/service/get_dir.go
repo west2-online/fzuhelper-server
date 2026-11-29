@@ -22,9 +22,9 @@ import (
 	"github.com/west2-online/fzuhelper-server/kitex_gen/model"
 	"github.com/west2-online/fzuhelper-server/kitex_gen/paper"
 	"github.com/west2-online/fzuhelper-server/pkg/constants"
+	"github.com/west2-online/fzuhelper-server/pkg/cos"
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
 	"github.com/west2-online/fzuhelper-server/pkg/taskqueue"
-	"github.com/west2-online/fzuhelper-server/pkg/upyun"
 )
 
 func (s *PaperService) GetDir(req *paper.ListDirFilesRequest) (*model.UpYunFileDir, error) {
@@ -36,10 +36,9 @@ func (s *PaperService) GetDir(req *paper.ListDirFilesRequest) (*model.UpYunFileD
 			return nil, errno.Errorf(errno.InternalRedisErrorCode, "Paper.GetDir: get dir info failed: %v", err)
 		}
 		return fileDir, nil
-
 	}
 
-	fileDir, err := upyun.GetDir(req.Path)
+	fileDir, err := cos.GetDir(req.Path)
 	if err != nil {
 		return nil, errno.Errorf(errno.InternalServiceErrorCode, "Paper.GetDir: get dir info failed: %v", err)
 	}

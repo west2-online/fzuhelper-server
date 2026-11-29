@@ -46,27 +46,27 @@ func InitLaunchScreenStreamRPC() {
 func CreateImageRPC(ctx context.Context, req *launch_screen.CreateImageRequest, file [][]byte) (image *model.Picture, err error) {
 	stream, err := launchScreenStreamClient.CreateImage(ctx)
 	if err != nil {
-		logger.Errorf("CreateImageRPC: RPC called failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("CreateImageRPC: RPC called failed: %v", err.Error())
 		return nil, errno.InternalServiceError.WithError(err)
 	}
 	// 第一次先发送字段
 	err = stream.Send(req)
 	if err != nil {
-		logger.Errorf("CreateImageRPC: RPC stream failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("CreateImageRPC: RPC stream failed: %v", err.Error())
 		return nil, errno.InternalServiceError.WithError(err)
 	}
 	// 之后发送文件
 	for _, fileBlock := range file {
 		err = stream.Send(&launch_screen.CreateImageRequest{Image: fileBlock})
 		if err != nil {
-			logger.Errorf("CreateImageRPC: RPC stream failed: %v", err.Error())
+			logger.WithCtx(ctx).Errorf("CreateImageRPC: RPC stream failed: %v", err.Error())
 			return nil, errno.InternalServiceError.WithError(err)
 		}
 	}
 	// 终止传输
 	resp, err := stream.CloseAndRecv()
 	if err != nil {
-		logger.Errorf("CreateImageRPC: RPC called failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("CreateImageRPC: RPC called failed: %v", err.Error())
 		return nil, errno.InternalServiceError.WithError(err)
 	}
 	return resp.Picture, nil
@@ -75,7 +75,7 @@ func CreateImageRPC(ctx context.Context, req *launch_screen.CreateImageRequest, 
 func GetImageRPC(ctx context.Context, req *launch_screen.GetImageRequest) (image *model.Picture, err error) {
 	resp, err := launchScreenClient.GetImage(ctx, req)
 	if err != nil {
-		logger.Errorf("GetImageRPC: RPC called failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("GetImageRPC: RPC called failed: %v", err.Error())
 		return nil, errno.InternalServiceError.WithError(err)
 	}
 	if !utils.IsSuccess(resp.Base) {
@@ -87,7 +87,7 @@ func GetImageRPC(ctx context.Context, req *launch_screen.GetImageRequest) (image
 func ChangeImagePropertyRPC(ctx context.Context, req *launch_screen.ChangeImagePropertyRequest) (image *model.Picture, err error) {
 	resp, err := launchScreenClient.ChangeImageProperty(ctx, req)
 	if err != nil {
-		logger.Errorf("ChangeImagePropertyRPC: RPC called failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("ChangeImagePropertyRPC: RPC called failed: %v", err.Error())
 		return nil, errno.InternalServiceError.WithError(err)
 	}
 	if !utils.IsSuccess(resp.Base) {
@@ -99,27 +99,27 @@ func ChangeImagePropertyRPC(ctx context.Context, req *launch_screen.ChangeImageP
 func ChangeImageRPC(ctx context.Context, req *launch_screen.ChangeImageRequest, file [][]byte) (image *model.Picture, err error) {
 	stream, err := launchScreenStreamClient.ChangeImage(ctx)
 	if err != nil {
-		logger.Errorf("ChangeImageRPC: RPC called failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("ChangeImageRPC: RPC called failed: %v", err.Error())
 		return nil, errno.InternalServiceError.WithError(err)
 	}
 	// 第一次先发送字段
 	err = stream.Send(req)
 	if err != nil {
-		logger.Errorf("ChangeImageRPC: RPC stream failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("ChangeImageRPC: RPC stream failed: %v", err.Error())
 		return nil, errno.InternalServiceError.WithError(err)
 	}
 	// 之后发送文件
 	for _, fileBlock := range file {
 		err = stream.Send(&launch_screen.ChangeImageRequest{Image: fileBlock})
 		if err != nil {
-			logger.Errorf("ChangeImageRPC: RPC stream failed: %v", err.Error())
+			logger.WithCtx(ctx).Errorf("ChangeImageRPC: RPC stream failed: %v", err.Error())
 			return nil, errno.InternalServiceError.WithError(err)
 		}
 	}
 	// 终止传输
 	resp, err := stream.CloseAndRecv()
 	if err != nil {
-		logger.Errorf("ChangeImageRPC: RPC called failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("ChangeImageRPC: RPC called failed: %v", err.Error())
 		return nil, errno.InternalServiceError.WithError(err)
 	}
 	return resp.Picture, nil
@@ -128,7 +128,7 @@ func ChangeImageRPC(ctx context.Context, req *launch_screen.ChangeImageRequest, 
 func DeleteImageRPC(ctx context.Context, req *launch_screen.DeleteImageRequest) (err error) {
 	resp, err := launchScreenClient.DeleteImage(ctx, req)
 	if err != nil {
-		logger.Errorf("DeleteImageRPC: RPC called failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("DeleteImageRPC: RPC called failed: %v", err.Error())
 		return errno.InternalServiceError.WithError(err)
 	}
 	if !utils.IsSuccess(resp.Base) {
@@ -140,7 +140,7 @@ func DeleteImageRPC(ctx context.Context, req *launch_screen.DeleteImageRequest) 
 func MobileGetImageRPC(ctx context.Context, req *launch_screen.MobileGetImageRequest) (image []*model.Picture, cnt *int64, err error) {
 	resp, err := launchScreenClient.MobileGetImage(ctx, req)
 	if err != nil {
-		logger.Errorf("MobileGetImageRPC: RPC called failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("MobileGetImageRPC: RPC called failed: %v", err.Error())
 		return nil, nil, errno.InternalServiceError.WithError(err)
 	}
 	if !utils.IsSuccess(resp.Base) {
@@ -152,11 +152,23 @@ func MobileGetImageRPC(ctx context.Context, req *launch_screen.MobileGetImageReq
 func AddImagePointTimeRPC(ctx context.Context, req *launch_screen.AddImagePointTimeRequest) (image *model.Picture, err error) {
 	resp, err := launchScreenClient.AddImagePointTime(ctx, req)
 	if err != nil {
-		logger.Errorf("AddImagePointTimeRPC: RPC called failed: %v", err.Error())
+		logger.WithCtx(ctx).Errorf("AddImagePointTimeRPC: RPC called failed: %v", err.Error())
 		return nil, errno.InternalServiceError.WithError(err)
 	}
 	if !utils.IsSuccess(resp.Base) {
 		return nil, errno.NewErrNo(resp.Base.Code, resp.Base.Msg)
 	}
 	return resp.Picture, nil
+}
+
+func ListImageRPC(ctx context.Context, req *launch_screen.ListImageRequest) (image []*model.Picture, total int64, err error) {
+	resp, err := launchScreenClient.ListImage(ctx, req)
+	if err != nil {
+		logger.WithCtx(ctx).Errorf("ListImageRPC: RPC called failed: %v", err.Error())
+		return nil, 0, errno.InternalServiceError.WithError(err)
+	}
+	if !utils.IsSuccess(resp.Base) {
+		return nil, 0, errno.NewErrNo(resp.Base.Code, resp.Base.Msg)
+	}
+	return resp.PictureList, resp.GetTotal(), nil
 }

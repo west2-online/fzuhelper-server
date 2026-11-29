@@ -18,6 +18,7 @@ package api
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/bytedance/mockey"
@@ -211,6 +212,40 @@ func TestGetNotice(t *testing.T) {
 	}
 }
 
+func TestGetJobFair(t *testing.T) {
+	router := route.NewEngine(&config.Options{})
+	router.GET("/api/v1/common/job-fair", GetJobFair)
+
+	defer mockey.UnPatchAll()
+	t.Run("forwards month and returns events", func(t *testing.T) {
+		mockey.Mock(rpc.GetJobFairRPC).To(
+			func(_ context.Context, req *common.JobFairRequest) ([]*model.JobFairEvent, error) {
+				assert.Equal(t, "2026-09", req.Month)
+				return []*model.JobFairEvent{{
+					Id:        "event-1",
+					Title:     "招聘会",
+					Place:     "旗山校区",
+					StartsAt:  1788519600,
+					DetailUrl: "http://example.test/event-1",
+				}}, nil
+			},
+		).Build()
+
+		res := ut.PerformRequest(router, consts.MethodGet, "/api/v1/common/job-fair?month=2026-09", nil)
+		assert.Equal(t, consts.StatusOK, res.Result().StatusCode())
+		assert.Contains(t, string(res.Result().Body()), `"code":"10000"`)
+		assert.Contains(t, string(res.Result().Body()), `"starts_at":1788519600`)
+		assert.NotContains(t, string(res.Result().Body()), `"time":`)
+		assert.NotContains(t, string(res.Result().Body()), `"date_key":`)
+	})
+
+	t.Run("rejects missing month", func(t *testing.T) {
+		res := ut.PerformRequest(router, consts.MethodGet, "/api/v1/common/job-fair", nil)
+		assert.Equal(t, consts.StatusOK, res.Result().StatusCode())
+		assert.Contains(t, string(res.Result().Body()), `"code":"20001"`)
+	})
+}
+
 func TestGetContributorInfo(t *testing.T) {
 	type testCase struct {
 		name           string
@@ -298,51 +333,300 @@ func TestGetToolboxConfig(t *testing.T) {
 	}
 }
 
-func TestPutToolboxConfig(t *testing.T) {
+func TestListToolboxConfigs(t *testing.T) {
 	type testCase struct {
 		name           string
 		url            string
-		mockResp       *common.PutToolboxConfigResponse
+		mockResp       []*model.ToolboxConfigDetail
+		mockTotal      int64
 		mockErr        error
-		expectContains string
+		expectToolID   *int64
+		expectStudent  *string
+		expectPlatform *string
+		expectVersion  *int64
+		expectContains []string
 	}
-
-	configId := int64(123)
 
 	testCases := []testCase{
 		{
-			name:           "success",
-			url:            "/api/v1/toolbox/config?secret=abc&tool_id=1",
-			mockResp:       &common.PutToolboxConfigResponse{ConfigId: &configId},
-			expectContains: `{"code":"10000","message":"Success","data":{"config_id":123}}`,
+			name:      "success",
+			url:       "/api/v1/toolbox/configs?secret=abc&page_num=1&page_size=20",
+			mockTotal: 1,
+			mockResp: []*model.ToolboxConfigDetail{
+				{
+					ConfigId:  1,
+					ToolId:    1,
+					StudentId: new("102300217"),
+				},
+			},
+			expectContains: []string{
+				`"code":"10000"`,
+				`"message":"ok"`,
+				`"total":1`,
+				`"config_id":1`,
+				`"student_id":"102300217"`,
+			},
+		},
+		{
+			name:           "success_with_filters",
+			url:            "/api/v1/toolbox/configs?secret=abc&tool_id=1&student_id=102300217&platform=android&version=2",
+			expectToolID:   new(int64(1)),
+			expectStudent:  new("102300217"),
+			expectPlatform: new("android"),
+			expectVersion:  new(int64(2)),
+			mockResp:       []*model.ToolboxConfigDetail{},
+			expectContains: []string{`"config":[]`, `"total":0`},
 		},
 		{
 			name:           "rpc error",
-			url:            "/api/v1/toolbox/config?secret=abc&tool_id=1",
+			url:            "/api/v1/toolbox/configs?secret=abc&page_num=1&page_size=20",
 			mockErr:        errno.InternalServiceError,
-			expectContains: `{"code":"50001","message":"内部服务错误"`,
+			expectContains: []string{`{"code":"50001","message":"内部服务错误"`},
+		},
+		{
+			name:      "empty page",
+			url:       "/api/v1/toolbox/configs?secret=abc&page_num=2&page_size=20",
+			mockTotal: 0,
+			mockResp:  nil,
+			expectContains: []string{
+				`"config":[]`,
+				`"total":0`,
+			},
+		},
+		{
+			name:           "missing secret",
+			url:            "/api/v1/toolbox/configs?page_num=1&page_size=20",
+			expectContains: []string{`{"code":"20001","message":"参数错误`},
 		},
 		{
 			name:           "bind error",
-			url:            "/api/v1/toolbox/config",
-			expectContains: `{"code":"20001","message":"参数错误`,
+			url:            "/api/v1/toolbox/configs?secret=abc&page_size=abc",
+			expectContains: []string{`{"code":"20001","message":"参数错误`},
 		},
 	}
 
 	router := route.NewEngine(&config.Options{})
-	router.PUT("/api/v1/toolbox/config", PutToolboxConfig)
+	router.GET("/api/v1/toolbox/configs", ListToolboxConfigs)
 
 	defer mockey.UnPatchAll()
 	for _, tc := range testCases {
 		mockey.PatchConvey(tc.name, t, func() {
-			mockey.Mock(rpc.PutToolboxConfigRPC).To(func(ctx context.Context, req *common.PutToolboxConfigRequest) (*common.PutToolboxConfigResponse, error) {
+			mockey.Mock(rpc.ListToolboxConfigsRPC).To(func(ctx context.Context, req *common.ListToolboxConfigsRequest) ([]*model.ToolboxConfigDetail, int64, error) {
+				assert.Equal(t, tc.expectToolID, req.ToolId)
+				assert.Equal(t, tc.expectStudent, req.StudentId)
+				assert.Equal(t, tc.expectPlatform, req.Platform)
+				assert.Equal(t, tc.expectVersion, req.Version)
+				return tc.mockResp, tc.mockTotal, tc.mockErr
+			}).Build()
+
+			res := ut.PerformRequest(router, consts.MethodGet, tc.url, nil)
+			assert.Equal(t, consts.StatusOK, res.Result().StatusCode())
+			for _, expectContains := range tc.expectContains {
+				assert.Contains(t, string(res.Result().Body()), expectContains)
+			}
+		})
+	}
+}
+
+// Full-replacement request bodies for the toolbox config handlers, split across
+// lines to stay within the line-length limit.
+const (
+	toolboxConfigNullTail = `"name":null,"icon":null,"type":null,"message":null,` +
+		`"extra":null,"student_id":null,"platform":null,"version":null}`
+	toolboxConfigAllNullsBody    = `{"secret":"abc","tool_id":1,"visible":false,` + toolboxConfigNullTail
+	toolboxConfigNullVisibleBody = `{"secret":"abc","tool_id":1,"visible":null,` + toolboxConfigNullTail
+)
+
+func TestCreateToolboxConfig(t *testing.T) {
+	type testCase struct {
+		name           string
+		body           string
+		mockResp       *model.ToolboxConfigDetail
+		mockErr        error
+		expectContains string
+	}
+
+	validBody := `{"secret":"abc","tool_id":1,"visible":false,"name":"","icon":"","type":"","message":"","extra":"","student_id":"","platform":"","version":0}`
+
+	testCases := []testCase{
+		{
+			name:           "success",
+			body:           validBody,
+			mockResp:       &model.ToolboxConfigDetail{ConfigId: 123, ToolId: 1, Name: new("")},
+			expectContains: `"config":{"config_id":123,"tool_id":1,"visible":false,"name":""`,
+		},
+		{
+			name:           "success with explicit nulls",
+			body:           toolboxConfigAllNullsBody,
+			mockResp:       &model.ToolboxConfigDetail{ConfigId: 124, ToolId: 1},
+			expectContains: `"name":null`,
+		},
+		{
+			name:           "rpc error",
+			body:           validBody,
+			mockErr:        errno.InternalServiceError,
+			expectContains: `{"code":"50001","message":"内部服务错误"`,
+		},
+		{
+			name:           "missing full-replacement field",
+			body:           `{"secret":"abc","tool_id":1}`,
+			expectContains: `{"code":"20005","message":"visible is required"`,
+		},
+		{
+			name:           "non-nullable field cannot be null",
+			body:           toolboxConfigNullVisibleBody,
+			expectContains: `{"code":"20001","message":"visible cannot be null"`,
+		},
+	}
+
+	router := route.NewEngine(&config.Options{})
+	router.POST("/api/v1/toolbox/configs", CreateToolboxConfig)
+
+	defer mockey.UnPatchAll()
+	for _, tc := range testCases {
+		mockey.PatchConvey(tc.name, t, func() {
+			mockey.Mock(rpc.CreateToolboxConfigRPC).To(func(ctx context.Context, req *common.CreateToolboxConfigRequest) (*model.ToolboxConfigDetail, error) {
+				if tc.name == "success with explicit nulls" {
+					assert.Nil(t, req.Name)
+					assert.Nil(t, req.Icon)
+					assert.Nil(t, req.Type)
+					assert.Nil(t, req.Message)
+					assert.Nil(t, req.Extra)
+					assert.Nil(t, req.StudentId)
+					assert.Nil(t, req.Platform)
+					assert.Nil(t, req.Version)
+				}
 				return tc.mockResp, tc.mockErr
 			}).Build()
 
-			res := ut.PerformRequest(router, consts.MethodPut, tc.url, nil)
+			res := ut.PerformRequest(
+				router,
+				consts.MethodPost,
+				"/api/v1/toolbox/configs",
+				&ut.Body{Body: strings.NewReader(tc.body), Len: len(tc.body)},
+				ut.Header{Key: "Content-Type", Value: "application/json"},
+			)
 			assert.Equal(t, consts.StatusOK, res.Result().StatusCode())
 			assert.Contains(t, string(res.Result().Body()), tc.expectContains)
 		})
+	}
+}
+
+func TestGetToolboxConfigByID(t *testing.T) {
+	router := route.NewEngine(&config.Options{})
+	router.GET("/api/v1/toolbox/configs/:id", GetToolboxConfigByID)
+	type testCase struct {
+		name string
+		test func(*testing.T)
+	}
+	testCases := []testCase{
+		{name: "path id is forwarded", test: func(t *testing.T) {
+			mockey.Mock(rpc.GetToolboxConfigByIDRPC).To(
+				func(_ context.Context, req *common.GetToolboxConfigByIDRequest) (*model.ToolboxConfigDetail, error) {
+					assert.Equal(t, int64(123), req.ConfigId)
+					assert.Equal(t, "abc", req.Secret)
+					return &model.ToolboxConfigDetail{ConfigId: 123, ToolId: 1}, nil
+				},
+			).Build()
+			res := ut.PerformRequest(router, consts.MethodGet, "/api/v1/toolbox/configs/123?secret=abc", nil)
+			assert.Contains(t, string(res.Result().Body()), `"config_id":123`)
+		}},
+		{name: "invalid path id", test: func(t *testing.T) {
+			res := ut.PerformRequest(router, consts.MethodGet, "/api/v1/toolbox/configs/invalid?secret=abc", nil)
+			assert.Contains(t, string(res.Result().Body()), `{"code":"20001","message":"参数错误`)
+		}},
+	}
+
+	defer mockey.UnPatchAll()
+	for _, tc := range testCases {
+		t.Run(tc.name, tc.test)
+		mockey.UnPatchAll()
+	}
+}
+
+func TestUpdateToolboxConfig(t *testing.T) {
+	router := route.NewEngine(&config.Options{})
+	router.PUT("/api/v1/toolbox/configs/:id", UpdateToolboxConfig)
+	type testCase struct {
+		name string
+		body string
+		test func(*testing.T, string)
+	}
+	testCases := []testCase{
+		{name: "full replacement forwards explicit nulls", body: toolboxConfigAllNullsBody, test: func(t *testing.T, body string) {
+			mockey.Mock(rpc.UpdateToolboxConfigRPC).To(
+				func(_ context.Context, req *common.UpdateToolboxConfigRequest) (*model.ToolboxConfigDetail, error) {
+					assert.Equal(t, int64(123), req.ConfigId)
+					assert.False(t, req.Visible)
+					assert.Nil(t, req.Name)
+					assert.Nil(t, req.Icon)
+					assert.Nil(t, req.Type)
+					assert.Nil(t, req.Message)
+					assert.Nil(t, req.Extra)
+					assert.Nil(t, req.StudentId)
+					assert.Nil(t, req.Platform)
+					assert.Nil(t, req.Version)
+					return &model.ToolboxConfigDetail{ConfigId: 123, ToolId: 1}, nil
+				},
+			).Build()
+			res := ut.PerformRequest(
+				router, consts.MethodPut, "/api/v1/toolbox/configs/123",
+				&ut.Body{Body: strings.NewReader(body), Len: len(body)},
+				ut.Header{Key: "Content-Type", Value: "application/json"})
+			responseBody := string(res.Result().Body())
+			assert.Contains(t, responseBody, `"config_id":123`)
+			assert.Contains(t, responseBody, `"name":null`)
+		}},
+		{
+			name: "missing property is rejected",
+			body: `{"secret":"abc","tool_id":1,"visible":false,"name":null,"icon":null,"type":null,
+					"message":null,"extra":null,"student_id":null,"platform":null}`,
+			test: func(t *testing.T, body string) {
+				res := ut.PerformRequest(
+					router, consts.MethodPut, "/api/v1/toolbox/configs/123",
+					&ut.Body{Body: strings.NewReader(body), Len: len(body)},
+					ut.Header{Key: "Content-Type", Value: "application/json"})
+				assert.Contains(t, string(res.Result().Body()), `{"code":"20005","message":"version is required"`)
+			},
+		},
+	}
+
+	defer mockey.UnPatchAll()
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) { tc.test(t, tc.body) })
+		mockey.UnPatchAll()
+	}
+}
+
+func TestDeleteToolboxConfig(t *testing.T) {
+	router := route.NewEngine(&config.Options{})
+	router.DELETE("/api/v1/toolbox/configs/:id", DeleteToolboxConfig)
+	type testCase struct {
+		name string
+		test func(*testing.T)
+	}
+	testCases := []testCase{
+		{name: "success", test: func(t *testing.T) {
+			mockey.Mock(rpc.DeleteToolboxConfigRPC).To(
+				func(_ context.Context, req *common.DeleteToolboxConfigRequest) error {
+					assert.Equal(t, int64(123), req.ConfigId)
+					return nil
+				},
+			).Build()
+			res := ut.PerformRequest(router, consts.MethodDelete, "/api/v1/toolbox/configs/123?secret=abc", nil)
+			assert.Contains(t, string(res.Result().Body()), `{"code":"10000","message":"ok"}`)
+		}},
+		{name: "rpc error", test: func(t *testing.T) {
+			mockey.Mock(rpc.DeleteToolboxConfigRPC).Return(errno.InternalServiceError).Build()
+			res := ut.PerformRequest(router, consts.MethodDelete, "/api/v1/toolbox/configs/123?secret=abc", nil)
+			assert.Contains(t, string(res.Result().Body()), `{"code":"50001","message":"内部服务错误"}`)
+		}},
+	}
+
+	defer mockey.UnPatchAll()
+	for _, tc := range testCases {
+		t.Run(tc.name, tc.test)
+		mockey.UnPatchAll()
 	}
 }
 
@@ -504,6 +788,59 @@ func TestGetTermsList(t *testing.T) {
 			result := ut.PerformRequest(router, consts.MethodGet, url, nil)
 			assert.Equal(t, consts.StatusOK, result.Result().StatusCode())
 			assert.Equal(t, tc.expectedResult, string(result.Result().Body()))
+		})
+	}
+}
+
+func TestGetSignedLocationApiUrl(t *testing.T) {
+	type testCase struct {
+		name           string
+		mockSignedURL  string
+		mockHeaders    map[string]string
+		mockErr        error
+		body           *ut.Body
+		expectContains string
+	}
+
+	validBody := `{"location":"119.262647,26.106131"}`
+
+	testCases := []testCase{
+		{
+			name:           "success",
+			mockSignedURL:  "https://restapi.amap.com/v3/place/around?key=xxx&scode=abc",
+			mockHeaders:    map[string]string{"User-Agent": "AMAP_Location_SDK_Android"},
+			body:           &ut.Body{Body: strings.NewReader(validBody), Len: len(validBody)},
+			expectContains: `{"code":"10000","message":"Success","data":`,
+		},
+		{
+			name:           "rpc error",
+			mockErr:        errno.InternalServiceError,
+			body:           &ut.Body{Body: strings.NewReader(validBody), Len: len(validBody)},
+			expectContains: `{"code":"50001","message":"内部服务错误"`,
+		},
+		{
+			name:           "bind error",
+			body:           nil,
+			expectContains: `{"code":"20001","message":"参数错误`,
+		},
+	}
+
+	router := route.NewEngine(&config.Options{})
+	router.POST("/api/v1/common/signed-location-api-url", GetSignedLocationApiUrl)
+
+	defer mockey.UnPatchAll()
+	for _, tc := range testCases {
+		mockey.PatchConvey(tc.name, t, func() {
+			if tc.name != "bind error" {
+				mockey.Mock(rpc.GetSignedLocationApiUrlRPC).To(func(ctx context.Context, req *common.GetSignedLocationApiUrlRequest) (string, map[string]string, error) {
+					return tc.mockSignedURL, tc.mockHeaders, tc.mockErr
+				}).Build()
+			}
+
+			res := ut.PerformRequest(router, consts.MethodPost, "/api/v1/common/signed-location-api-url", tc.body,
+				ut.Header{Key: "Content-Type", Value: "application/json"})
+			assert.Equal(t, consts.StatusOK, res.Result().StatusCode())
+			assert.Contains(t, string(res.Result().Body()), tc.expectContains)
 		})
 	}
 }

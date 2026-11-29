@@ -66,18 +66,55 @@ struct CourseScheduleRule {
     9: required bool adjust             // 是否是调课
 }
 
+// 调课安排
+struct CourseAdjustRule {
+    1: required i64 oldWeek          // 原上课周数
+    2: required i64 oldDay           // 原上课星期几，1-7
+    3: required i64 oldStartClass    // 原上课开始节数
+    4: required i64 oldEndClass      // 原上课结束节数
+    5: required bool canceled        // 是否是取消课程的调课规则
+    6: required i64 newWeek          // 调课后上课周数
+    7: required i64 newDay           // 调课后上课星期几，1-7
+    8: required i64 newStartClass    // 调课后上课开始节数
+    9: required i64 newEndClass      // 调课后上课结束节数
+    10: required string newLocation  // 调课后上课地点
+}
+
 // 课程信息
 struct Course {
     1: required string name                             // 课程名称
     2: required string teacher                          // 教师
     3: required list<CourseScheduleRule> scheduleRules  // 排课规则
-    4: required string remark                           // 备注
-    5: required string lessonplan                       // 授课计划
-    6: required string syllabus                         // 教学大纲
-    7: required string rawScheduleRules                 // (原始数据) 排课规则
-    8: required string rawAdjust                        // (原始数据) 调课规则
-    9: required string examType                        // 考试类型(用于查看是否免听)
-    10: required string electiveType                   // 选课类型
+    4: required list<CourseAdjustRule> adjustRules      // 调课规则
+    5: required string remark                           // 备注
+    6: required string lessonplan                       // 授课计划
+    7: required string syllabus                         // 教学大纲
+    8: required string rawScheduleRules                 // (原始数据) 排课规则
+    9: required string rawAdjust                        // (原始数据) 调课规则
+    10: required string examType                        // 考试类型(用于查看是否免听)
+    11: required string electiveType                    // 选课类型
+}
+
+struct CustomCourse {
+    1: optional string id
+    2: required string name
+    3: optional string teacher
+    4: required string location
+    5: required i32 startClass
+    6: required i32 endClass
+    7: required i32 startWeek
+    8: required i32 endWeek
+    9: required i32 weekday
+    10: required bool single
+    11: required bool double
+    12: optional string color
+    13: optional string remark
+}
+
+// CourseListV2接口返回数据
+struct CourseListV2 {
+    1: required list<Course> courses
+    2: required list<CustomCourse> custom_courses
 }
 
 // 当前周数、学期、学年
@@ -228,6 +265,15 @@ struct NoticeInfo {
     3: optional string date
 }
 
+// 招聘会/宣讲会活动
+struct JobFairEvent {
+    1: required string id
+    2: required string title
+    3: required string place
+    5: required i64 starts_at
+    7: required string detail_url
+}
+
 struct Contributor {
   1: string name
   2: string avatar_url
@@ -245,6 +291,24 @@ struct ToolboxConfig {
     7: optional string extra
     8: optional string platform
     9: optional i64 version
+    10: optional i64 config_id
+    11: optional string student_id
+}
+
+struct ToolboxConfigDetail {
+    1: required i64 config_id
+    2: required i64 tool_id
+    3: required bool visible
+    // Keep nullable fields in admin responses as explicit JSON null so a GET
+    // response can be sent back as a complete PUT object.
+    4: optional string name (go.tag = "json:\"name\"")
+    5: optional string icon (go.tag = "json:\"icon\"")
+    6: optional string type (go.tag = "json:\"type\"")
+    7: optional string message (go.tag = "json:\"message\"")
+    8: optional string extra (go.tag = "json:\"extra\"")
+    9: optional string student_id (go.tag = "json:\"student_id\"")
+    10: optional string platform (go.tag = "json:\"platform\"")
+    11: optional i64 version (go.tag = "json:\"version\"")
 }
 
 // ====== END Common ======
@@ -297,3 +361,13 @@ struct FeedbackListItem {
 }
 
 // ====== END OA ======
+
+// ====== MCP ======
+
+struct MCPAuth {
+    1: required string account
+    2: required string user_id
+    3: required string cookies
+}
+
+// ====== END MCP ======

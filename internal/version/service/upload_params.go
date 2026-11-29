@@ -17,8 +17,8 @@ limitations under the License.
 package service
 
 import (
+	"github.com/west2-online/fzuhelper-server/pkg/cos"
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
-	"github.com/west2-online/fzuhelper-server/pkg/upyun"
 	"github.com/west2-online/fzuhelper-server/pkg/utils"
 )
 
@@ -27,7 +27,7 @@ func (s *VersionService) UploadParams(pwd string) (string, string, error) {
 	if !utils.CheckPwd(pwd) {
 		return "", "", errno.Errorf(errno.AuthErrorCode, "Version.UploadParams: invalid password")
 	}
-	policy := upyun.GetPolicy()
-	authorization := upyun.SignStr(policy)
+	policy := cos.GetPolicy()
+	authorization := cos.SignStr(policy)
 	return policy, authorization, nil
 }

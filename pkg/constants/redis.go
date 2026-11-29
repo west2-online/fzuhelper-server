@@ -38,11 +38,13 @@ const (
 	ExamRoomKeyExpire           = 10 * ONE_MINUTE // [classroom] 考场信息
 	PaperFileDirKeyExpire       = 2 * ONE_DAY     // [paper] 历年卷文件目录
 	AcademicScoresExpire        = 5 * ONE_MINUTE  // [academic] 成绩信息
+	JobFairKeyExpire            = 10 * ONE_MINUTE // [common] 招聘会/宣讲会
 	VisitExpire                 = 1 * ONE_DAY     // [version]访问统计
 	LocateDateExpire            = 1 * ONE_HOUR    // [course] 定位日期
 	UserInvitationCodeKeyExpire = 1 * ONE_DAY     // [user] 邀请码
 	UserFriendKeyExpire         = 3 * ONE_DAY     // [user] 好友列表
 	AutoAdjustCourseKeyExpire   = 1 * ONE_DAY     // [common] 调课信息
+	MCPAuthKeyExpire            = 10 * ONE_MINUTE // [api] MCP 登录态
 )
 
 // Key Name
@@ -54,6 +56,7 @@ const (
 	ContributorFzuhelperServerKey = "contributor:fzuhelper-server" // [common]
 	LastLaunchScreenIdKey         = "last_launch_screen_id"        // [launch_screen]
 	LocateDateKey                 = "locateDate"                   // [course]
+	MCPAuthKeyPrefix              = "mcp:auth:"                    // [api]
 )
 
 // DB Name
@@ -67,4 +70,5 @@ const (
 	RedisDBAcademic     = 6
 	RedisDBVersion      = 7
 	RedisDBOA           = 8
+	RedisDBAPI          = 9
 )

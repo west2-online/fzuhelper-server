@@ -22,9 +22,12 @@ import (
 	"github.com/west2-online/fzuhelper-server/internal/classroom/pack"
 	"github.com/west2-online/fzuhelper-server/internal/classroom/service"
 	"github.com/west2-online/fzuhelper-server/kitex_gen/classroom"
+	"github.com/west2-online/fzuhelper-server/kitex_gen/model"
 	"github.com/west2-online/fzuhelper-server/pkg/base"
 	metainfoContext "github.com/west2-online/fzuhelper-server/pkg/base/context"
+	"github.com/west2-online/fzuhelper-server/pkg/constants"
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
+	"github.com/west2-online/fzuhelper-server/pkg/singleflight"
 	"github.com/west2-online/fzuhelper-server/pkg/utils"
 )
 
@@ -58,21 +61,22 @@ func (s *ClassroomServiceImpl) GetExamRoomInfo(ctx context.Context, req *classro
 		resp.Base = base.BuildBaseResp(errno.ErrNoWithPreMessage(err, "Classroom.GetExamRoomInfo: Get login data failed"))
 		return resp, nil
 	}
-	if utils.IsGraduate(loginData.Id) {
-		rooms, err := service.NewClassroomService(ctx, s.ClientSet).GetExamRoomInfoYjsy(req, loginData)
-		resp.Base = base.BuildBaseResp(err)
-		if err != nil {
-			return resp, nil
+	stuId := metainfoContext.ExtractIDFromLoginData(loginData)
+	isGraduate := utils.IsGraduate(loginData.Id)
+	key := singleflight.Key(constants.SingleflightExamRoomsPrefix, stuId, req.GetTerm(), isGraduate)
+
+	rooms, err := singleflight.Do(key, func() ([]*model.ExamRoomInfo, error) {
+		svc := service.NewClassroomService(ctx, s.ClientSet)
+		if isGraduate {
+			return svc.GetExamRoomInfoYjsy(req, loginData)
+		} else {
+			return svc.GetExamRoomInfo(req, loginData)
 		}
-		resp.Rooms = rooms
-		return resp, nil
-	} else {
-		rooms, err := service.NewClassroomService(ctx, s.ClientSet).GetExamRoomInfo(req, loginData)
-		resp.Base = base.BuildBaseResp(err)
-		if err != nil {
-			return resp, nil
-		}
-		resp.Rooms = rooms
+	})
+	resp.Base = base.BuildBaseResp(err)
+	if err != nil {
 		return resp, nil
 	}
+	resp.Rooms = rooms
+	return resp, nil
 }

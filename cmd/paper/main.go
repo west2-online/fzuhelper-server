@@ -17,7 +17,9 @@ limitations under the License.
 package main
 
 import (
-	"github.com/cloudwego/netpoll"
+	"net"
+
+	"github.com/cloudwego/kitex/server"
 	etcd "github.com/kitex-contrib/registry-etcd"
 
 	"github.com/west2-online/fzuhelper-server/config"
@@ -26,14 +28,17 @@ import (
 	"github.com/west2-online/fzuhelper-server/pkg/base"
 	baseserver "github.com/west2-online/fzuhelper-server/pkg/base/server"
 	"github.com/west2-online/fzuhelper-server/pkg/constants"
+	"github.com/west2-online/fzuhelper-server/pkg/cos"
 	"github.com/west2-online/fzuhelper-server/pkg/logger"
-	"github.com/west2-online/fzuhelper-server/pkg/upyun"
+	"github.com/west2-online/fzuhelper-server/pkg/taskqueue"
+	"github.com/west2-online/fzuhelper-server/pkg/tracing"
 	"github.com/west2-online/fzuhelper-server/pkg/utils"
 )
 
 var (
 	serviceName = constants.PaperServiceName
 	clientSet   *base.ClientSet
+	taskQueue   taskqueue.TaskQueue
 )
 
 func init() {
@@ -41,10 +46,14 @@ func init() {
 	logger.Init(serviceName, config.GetLoggerLevel())
 	// eshook.InitLoggerWithHook(serviceName)
 	clientSet = base.NewClientSet(base.WithRedisClient(constants.RedisDBPaper))
-	upyun.NewUpYun()
+	taskQueue = taskqueue.NewBaseTaskQueue()
+	cos.NewCos()
 }
 
 func main() {
+	// Open Telemetry provider
+	shutdown := tracing.NewOtelProvider(serviceName, config.Otel.Endpoint)
+
 	r, err := etcd.NewEtcdRegistry([]string{config.Etcd.Addr})
 	if err != nil {
 		logger.Fatalf("Paper: etcd registry failed, error: %v", err)
@@ -53,16 +62,20 @@ func main() {
 	if err != nil {
 		logger.Fatalf("Paper: get available port failed: %v", err)
 	}
-	addr, err := netpoll.ResolveTCPAddr("tcp", listenAddr)
+	addr, err := net.ResolveTCPAddr("tcp", listenAddr)
 	if err != nil {
 		logger.Fatalf("Paper: listen addr failed %v", err)
 	}
 
 	svr := paperservice.NewServer(
-		paper.NewPaperService(clientSet),
+		paper.NewPaperService(clientSet, taskQueue),
 		baseserver.AssembleCommonServerConfig(serviceName, addr, r)...,
 	)
+	server.RegisterShutdownHook(clientSet.Close)
+	server.RegisterShutdownHook(tracing.ProviderShutdown(shutdown,
+		"Paper: otel provider shutdown failed: %v")) // otel provider
 
+	taskQueue.Start()
 	if err = svr.Run(); err != nil {
 		logger.Fatalf("Paper: server run failed: %v", err)
 	}

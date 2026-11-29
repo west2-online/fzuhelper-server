@@ -23,14 +23,14 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/west2-online/fzuhelper-server/internal/version/pack"
+	"github.com/west2-online/fzuhelper-server/pkg/cos"
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
-	"github.com/west2-online/fzuhelper-server/pkg/upyun"
 )
 
 func (s *VersionService) AndroidGetVersion() (r *pack.Version, b *pack.Version, err error) {
 	eg := errgroup.Group{}
 	eg.Go(func() error {
-		jsonBytes, err := upyun.URlGetFile(upyun.JoinFileName(releaseVersionFileName))
+		jsonBytes, err := cos.URlGetFile(cos.JoinFileName(releaseVersionFileName))
 		if err != nil {
 			return fmt.Errorf("Version.AndroidGetVersion.GetReleaseVersion error:%v", err)
 		}
@@ -43,7 +43,7 @@ func (s *VersionService) AndroidGetVersion() (r *pack.Version, b *pack.Version, 
 		return nil
 	})
 	eg.Go(func() error {
-		jsonBytes, err := upyun.URlGetFile(upyun.JoinFileName(betaVersionFileName))
+		jsonBytes, err := cos.URlGetFile(cos.JoinFileName(betaVersionFileName))
 		if err != nil {
 			return fmt.Errorf("Version.AndroidGetVersion.GetBetaVersion error:%v", err)
 		}

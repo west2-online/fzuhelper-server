@@ -379,6 +379,73 @@ func (p *NoticeResponse) String() string {
 	return fmt.Sprintf("NoticeResponse(%+v)", *p)
 }
 
+type JobFairRequest struct {
+	Month string `thrift:"month,1,required" frugal:"1,required,string" json:"month"`
+}
+
+func NewJobFairRequest() *JobFairRequest {
+	return &JobFairRequest{}
+}
+
+func (p *JobFairRequest) InitDefault() {
+}
+
+func (p *JobFairRequest) GetMonth() (v string) {
+	return p.Month
+}
+func (p *JobFairRequest) SetMonth(val string) {
+	p.Month = val
+}
+
+func (p *JobFairRequest) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("JobFairRequest(%+v)", *p)
+}
+
+type JobFairResponse struct {
+	Base   *model.BaseResp       `thrift:"base,1,required" frugal:"1,required,model.BaseResp" json:"base"`
+	Events []*model.JobFairEvent `thrift:"events,2,required" frugal:"2,required,list<model.JobFairEvent>" json:"events"`
+}
+
+func NewJobFairResponse() *JobFairResponse {
+	return &JobFairResponse{}
+}
+
+func (p *JobFairResponse) InitDefault() {
+}
+
+var JobFairResponse_Base_DEFAULT *model.BaseResp
+
+func (p *JobFairResponse) GetBase() (v *model.BaseResp) {
+	if !p.IsSetBase() {
+		return JobFairResponse_Base_DEFAULT
+	}
+	return p.Base
+}
+
+func (p *JobFairResponse) GetEvents() (v []*model.JobFairEvent) {
+	return p.Events
+}
+func (p *JobFairResponse) SetBase(val *model.BaseResp) {
+	p.Base = val
+}
+func (p *JobFairResponse) SetEvents(val []*model.JobFairEvent) {
+	p.Events = val
+}
+
+func (p *JobFairResponse) IsSetBase() bool {
+	return p.Base != nil
+}
+
+func (p *JobFairResponse) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("JobFairResponse(%+v)", *p)
+}
+
 type GetContributorInfoRequest struct {
 }
 
@@ -572,241 +639,930 @@ func (p *GetToolboxConfigResponse) String() string {
 	return fmt.Sprintf("GetToolboxConfigResponse(%+v)", *p)
 }
 
-type PutToolboxConfigRequest struct {
+type CreateToolboxConfigRequest struct {
 	Secret    string  `thrift:"secret,1,required" frugal:"1,required,string" json:"secret"`
 	ToolId    int64   `thrift:"tool_id,2,required" frugal:"2,required,i64" json:"tool_id"`
-	StudentId *string `thrift:"student_id,3,optional" frugal:"3,optional,string" json:"student_id,omitempty"`
-	Platform  *string `thrift:"platform,4,optional" frugal:"4,optional,string" json:"platform,omitempty"`
-	Version   *int64  `thrift:"version,5,optional" frugal:"5,optional,i64" json:"version,omitempty"`
-	Visible   *bool   `thrift:"visible,6,optional" frugal:"6,optional,bool" json:"visible,omitempty"`
-	Name      *string `thrift:"name,7,optional" frugal:"7,optional,string" json:"name,omitempty"`
-	Icon      *string `thrift:"icon,8,optional" frugal:"8,optional,string" json:"icon,omitempty"`
-	Type      *string `thrift:"type,9,optional" frugal:"9,optional,string" json:"type,omitempty"`
-	Message   *string `thrift:"message,10,optional" frugal:"10,optional,string" json:"message,omitempty"`
-	Extra     *string `thrift:"extra,11,optional" frugal:"11,optional,string" json:"extra,omitempty"`
+	Visible   bool    `thrift:"visible,3,required" frugal:"3,required,bool" json:"visible"`
+	Name      *string `thrift:"name,4,optional" frugal:"4,optional,string" json:"name,omitempty"`
+	Icon      *string `thrift:"icon,5,optional" frugal:"5,optional,string" json:"icon,omitempty"`
+	Type      *string `thrift:"type,6,optional" frugal:"6,optional,string" json:"type,omitempty"`
+	Message   *string `thrift:"message,7,optional" frugal:"7,optional,string" json:"message,omitempty"`
+	Extra     *string `thrift:"extra,8,optional" frugal:"8,optional,string" json:"extra,omitempty"`
+	StudentId *string `thrift:"student_id,9,optional" frugal:"9,optional,string" json:"student_id,omitempty"`
+	Platform  *string `thrift:"platform,10,optional" frugal:"10,optional,string" json:"platform,omitempty"`
+	Version   *int64  `thrift:"version,11,optional" frugal:"11,optional,i64" json:"version,omitempty"`
 }
 
-func NewPutToolboxConfigRequest() *PutToolboxConfigRequest {
-	return &PutToolboxConfigRequest{}
+func NewCreateToolboxConfigRequest() *CreateToolboxConfigRequest {
+	return &CreateToolboxConfigRequest{}
 }
 
-func (p *PutToolboxConfigRequest) InitDefault() {
+func (p *CreateToolboxConfigRequest) InitDefault() {
 }
 
-func (p *PutToolboxConfigRequest) GetSecret() (v string) {
+func (p *CreateToolboxConfigRequest) GetSecret() (v string) {
 	return p.Secret
 }
 
-func (p *PutToolboxConfigRequest) GetToolId() (v int64) {
+func (p *CreateToolboxConfigRequest) GetToolId() (v int64) {
 	return p.ToolId
 }
 
-var PutToolboxConfigRequest_StudentId_DEFAULT string
-
-func (p *PutToolboxConfigRequest) GetStudentId() (v string) {
-	if !p.IsSetStudentId() {
-		return PutToolboxConfigRequest_StudentId_DEFAULT
-	}
-	return *p.StudentId
+func (p *CreateToolboxConfigRequest) GetVisible() (v bool) {
+	return p.Visible
 }
 
-var PutToolboxConfigRequest_Platform_DEFAULT string
+var CreateToolboxConfigRequest_Name_DEFAULT string
 
-func (p *PutToolboxConfigRequest) GetPlatform() (v string) {
-	if !p.IsSetPlatform() {
-		return PutToolboxConfigRequest_Platform_DEFAULT
-	}
-	return *p.Platform
-}
-
-var PutToolboxConfigRequest_Version_DEFAULT int64
-
-func (p *PutToolboxConfigRequest) GetVersion() (v int64) {
-	if !p.IsSetVersion() {
-		return PutToolboxConfigRequest_Version_DEFAULT
-	}
-	return *p.Version
-}
-
-var PutToolboxConfigRequest_Visible_DEFAULT bool
-
-func (p *PutToolboxConfigRequest) GetVisible() (v bool) {
-	if !p.IsSetVisible() {
-		return PutToolboxConfigRequest_Visible_DEFAULT
-	}
-	return *p.Visible
-}
-
-var PutToolboxConfigRequest_Name_DEFAULT string
-
-func (p *PutToolboxConfigRequest) GetName() (v string) {
+func (p *CreateToolboxConfigRequest) GetName() (v string) {
 	if !p.IsSetName() {
-		return PutToolboxConfigRequest_Name_DEFAULT
+		return CreateToolboxConfigRequest_Name_DEFAULT
 	}
 	return *p.Name
 }
 
-var PutToolboxConfigRequest_Icon_DEFAULT string
+var CreateToolboxConfigRequest_Icon_DEFAULT string
 
-func (p *PutToolboxConfigRequest) GetIcon() (v string) {
+func (p *CreateToolboxConfigRequest) GetIcon() (v string) {
 	if !p.IsSetIcon() {
-		return PutToolboxConfigRequest_Icon_DEFAULT
+		return CreateToolboxConfigRequest_Icon_DEFAULT
 	}
 	return *p.Icon
 }
 
-var PutToolboxConfigRequest_Type_DEFAULT string
+var CreateToolboxConfigRequest_Type_DEFAULT string
 
-func (p *PutToolboxConfigRequest) GetType() (v string) {
+func (p *CreateToolboxConfigRequest) GetType() (v string) {
 	if !p.IsSetType() {
-		return PutToolboxConfigRequest_Type_DEFAULT
+		return CreateToolboxConfigRequest_Type_DEFAULT
 	}
 	return *p.Type
 }
 
-var PutToolboxConfigRequest_Message_DEFAULT string
+var CreateToolboxConfigRequest_Message_DEFAULT string
 
-func (p *PutToolboxConfigRequest) GetMessage() (v string) {
+func (p *CreateToolboxConfigRequest) GetMessage() (v string) {
 	if !p.IsSetMessage() {
-		return PutToolboxConfigRequest_Message_DEFAULT
+		return CreateToolboxConfigRequest_Message_DEFAULT
 	}
 	return *p.Message
 }
 
-var PutToolboxConfigRequest_Extra_DEFAULT string
+var CreateToolboxConfigRequest_Extra_DEFAULT string
 
-func (p *PutToolboxConfigRequest) GetExtra() (v string) {
+func (p *CreateToolboxConfigRequest) GetExtra() (v string) {
 	if !p.IsSetExtra() {
-		return PutToolboxConfigRequest_Extra_DEFAULT
+		return CreateToolboxConfigRequest_Extra_DEFAULT
 	}
 	return *p.Extra
 }
-func (p *PutToolboxConfigRequest) SetSecret(val string) {
+
+var CreateToolboxConfigRequest_StudentId_DEFAULT string
+
+func (p *CreateToolboxConfigRequest) GetStudentId() (v string) {
+	if !p.IsSetStudentId() {
+		return CreateToolboxConfigRequest_StudentId_DEFAULT
+	}
+	return *p.StudentId
+}
+
+var CreateToolboxConfigRequest_Platform_DEFAULT string
+
+func (p *CreateToolboxConfigRequest) GetPlatform() (v string) {
+	if !p.IsSetPlatform() {
+		return CreateToolboxConfigRequest_Platform_DEFAULT
+	}
+	return *p.Platform
+}
+
+var CreateToolboxConfigRequest_Version_DEFAULT int64
+
+func (p *CreateToolboxConfigRequest) GetVersion() (v int64) {
+	if !p.IsSetVersion() {
+		return CreateToolboxConfigRequest_Version_DEFAULT
+	}
+	return *p.Version
+}
+func (p *CreateToolboxConfigRequest) SetSecret(val string) {
 	p.Secret = val
 }
-func (p *PutToolboxConfigRequest) SetToolId(val int64) {
+func (p *CreateToolboxConfigRequest) SetToolId(val int64) {
 	p.ToolId = val
 }
-func (p *PutToolboxConfigRequest) SetStudentId(val *string) {
-	p.StudentId = val
-}
-func (p *PutToolboxConfigRequest) SetPlatform(val *string) {
-	p.Platform = val
-}
-func (p *PutToolboxConfigRequest) SetVersion(val *int64) {
-	p.Version = val
-}
-func (p *PutToolboxConfigRequest) SetVisible(val *bool) {
+func (p *CreateToolboxConfigRequest) SetVisible(val bool) {
 	p.Visible = val
 }
-func (p *PutToolboxConfigRequest) SetName(val *string) {
+func (p *CreateToolboxConfigRequest) SetName(val *string) {
 	p.Name = val
 }
-func (p *PutToolboxConfigRequest) SetIcon(val *string) {
+func (p *CreateToolboxConfigRequest) SetIcon(val *string) {
 	p.Icon = val
 }
-func (p *PutToolboxConfigRequest) SetType(val *string) {
+func (p *CreateToolboxConfigRequest) SetType(val *string) {
 	p.Type = val
 }
-func (p *PutToolboxConfigRequest) SetMessage(val *string) {
+func (p *CreateToolboxConfigRequest) SetMessage(val *string) {
 	p.Message = val
 }
-func (p *PutToolboxConfigRequest) SetExtra(val *string) {
+func (p *CreateToolboxConfigRequest) SetExtra(val *string) {
 	p.Extra = val
 }
-
-func (p *PutToolboxConfigRequest) IsSetStudentId() bool {
-	return p.StudentId != nil
+func (p *CreateToolboxConfigRequest) SetStudentId(val *string) {
+	p.StudentId = val
+}
+func (p *CreateToolboxConfigRequest) SetPlatform(val *string) {
+	p.Platform = val
+}
+func (p *CreateToolboxConfigRequest) SetVersion(val *int64) {
+	p.Version = val
 }
 
-func (p *PutToolboxConfigRequest) IsSetPlatform() bool {
-	return p.Platform != nil
-}
-
-func (p *PutToolboxConfigRequest) IsSetVersion() bool {
-	return p.Version != nil
-}
-
-func (p *PutToolboxConfigRequest) IsSetVisible() bool {
-	return p.Visible != nil
-}
-
-func (p *PutToolboxConfigRequest) IsSetName() bool {
+func (p *CreateToolboxConfigRequest) IsSetName() bool {
 	return p.Name != nil
 }
 
-func (p *PutToolboxConfigRequest) IsSetIcon() bool {
+func (p *CreateToolboxConfigRequest) IsSetIcon() bool {
 	return p.Icon != nil
 }
 
-func (p *PutToolboxConfigRequest) IsSetType() bool {
+func (p *CreateToolboxConfigRequest) IsSetType() bool {
 	return p.Type != nil
 }
 
-func (p *PutToolboxConfigRequest) IsSetMessage() bool {
+func (p *CreateToolboxConfigRequest) IsSetMessage() bool {
 	return p.Message != nil
 }
 
-func (p *PutToolboxConfigRequest) IsSetExtra() bool {
+func (p *CreateToolboxConfigRequest) IsSetExtra() bool {
 	return p.Extra != nil
 }
 
-func (p *PutToolboxConfigRequest) String() string {
+func (p *CreateToolboxConfigRequest) IsSetStudentId() bool {
+	return p.StudentId != nil
+}
+
+func (p *CreateToolboxConfigRequest) IsSetPlatform() bool {
+	return p.Platform != nil
+}
+
+func (p *CreateToolboxConfigRequest) IsSetVersion() bool {
+	return p.Version != nil
+}
+
+func (p *CreateToolboxConfigRequest) String() string {
 	if p == nil {
 		return "<nil>"
 	}
-	return fmt.Sprintf("PutToolboxConfigRequest(%+v)", *p)
+	return fmt.Sprintf("CreateToolboxConfigRequest(%+v)", *p)
 }
 
-type PutToolboxConfigResponse struct {
-	Base     *model.BaseResp `thrift:"base,1,required" frugal:"1,required,model.BaseResp" json:"base"`
-	ConfigId *int64          `thrift:"config_id,2,optional" frugal:"2,optional,i64" json:"config_id,omitempty"`
+type CreateToolboxConfigResponse struct {
+	Base   *model.BaseResp            `thrift:"base,1,required" frugal:"1,required,model.BaseResp" json:"base"`
+	Config *model.ToolboxConfigDetail `thrift:"config,2,optional" frugal:"2,optional,model.ToolboxConfigDetail" json:"config,omitempty"`
 }
 
-func NewPutToolboxConfigResponse() *PutToolboxConfigResponse {
-	return &PutToolboxConfigResponse{}
+func NewCreateToolboxConfigResponse() *CreateToolboxConfigResponse {
+	return &CreateToolboxConfigResponse{}
 }
 
-func (p *PutToolboxConfigResponse) InitDefault() {
+func (p *CreateToolboxConfigResponse) InitDefault() {
 }
 
-var PutToolboxConfigResponse_Base_DEFAULT *model.BaseResp
+var CreateToolboxConfigResponse_Base_DEFAULT *model.BaseResp
 
-func (p *PutToolboxConfigResponse) GetBase() (v *model.BaseResp) {
+func (p *CreateToolboxConfigResponse) GetBase() (v *model.BaseResp) {
 	if !p.IsSetBase() {
-		return PutToolboxConfigResponse_Base_DEFAULT
+		return CreateToolboxConfigResponse_Base_DEFAULT
 	}
 	return p.Base
 }
 
-var PutToolboxConfigResponse_ConfigId_DEFAULT int64
+var CreateToolboxConfigResponse_Config_DEFAULT *model.ToolboxConfigDetail
 
-func (p *PutToolboxConfigResponse) GetConfigId() (v int64) {
-	if !p.IsSetConfigId() {
-		return PutToolboxConfigResponse_ConfigId_DEFAULT
+func (p *CreateToolboxConfigResponse) GetConfig() (v *model.ToolboxConfigDetail) {
+	if !p.IsSetConfig() {
+		return CreateToolboxConfigResponse_Config_DEFAULT
 	}
-	return *p.ConfigId
+	return p.Config
 }
-func (p *PutToolboxConfigResponse) SetBase(val *model.BaseResp) {
+func (p *CreateToolboxConfigResponse) SetBase(val *model.BaseResp) {
 	p.Base = val
 }
-func (p *PutToolboxConfigResponse) SetConfigId(val *int64) {
-	p.ConfigId = val
+func (p *CreateToolboxConfigResponse) SetConfig(val *model.ToolboxConfigDetail) {
+	p.Config = val
 }
 
-func (p *PutToolboxConfigResponse) IsSetBase() bool {
+func (p *CreateToolboxConfigResponse) IsSetBase() bool {
 	return p.Base != nil
 }
 
-func (p *PutToolboxConfigResponse) IsSetConfigId() bool {
-	return p.ConfigId != nil
+func (p *CreateToolboxConfigResponse) IsSetConfig() bool {
+	return p.Config != nil
 }
 
-func (p *PutToolboxConfigResponse) String() string {
+func (p *CreateToolboxConfigResponse) String() string {
 	if p == nil {
 		return "<nil>"
 	}
-	return fmt.Sprintf("PutToolboxConfigResponse(%+v)", *p)
+	return fmt.Sprintf("CreateToolboxConfigResponse(%+v)", *p)
+}
+
+type ListToolboxConfigsRequest struct {
+	Secret    string  `thrift:"secret,1,required" frugal:"1,required,string" json:"secret"`
+	PageNum   *int64  `thrift:"page_num,2,optional" frugal:"2,optional,i64" json:"page_num,omitempty"`
+	PageSize  *int64  `thrift:"page_size,3,optional" frugal:"3,optional,i64" json:"page_size,omitempty"`
+	ToolId    *int64  `thrift:"tool_id,4,optional" frugal:"4,optional,i64" json:"tool_id,omitempty"`
+	StudentId *string `thrift:"student_id,5,optional" frugal:"5,optional,string" json:"student_id,omitempty"`
+	Platform  *string `thrift:"platform,6,optional" frugal:"6,optional,string" json:"platform,omitempty"`
+	Version   *int64  `thrift:"version,7,optional" frugal:"7,optional,i64" json:"version,omitempty"`
+}
+
+func NewListToolboxConfigsRequest() *ListToolboxConfigsRequest {
+	return &ListToolboxConfigsRequest{}
+}
+
+func (p *ListToolboxConfigsRequest) InitDefault() {
+}
+
+func (p *ListToolboxConfigsRequest) GetSecret() (v string) {
+	return p.Secret
+}
+
+var ListToolboxConfigsRequest_PageNum_DEFAULT int64
+
+func (p *ListToolboxConfigsRequest) GetPageNum() (v int64) {
+	if !p.IsSetPageNum() {
+		return ListToolboxConfigsRequest_PageNum_DEFAULT
+	}
+	return *p.PageNum
+}
+
+var ListToolboxConfigsRequest_PageSize_DEFAULT int64
+
+func (p *ListToolboxConfigsRequest) GetPageSize() (v int64) {
+	if !p.IsSetPageSize() {
+		return ListToolboxConfigsRequest_PageSize_DEFAULT
+	}
+	return *p.PageSize
+}
+
+var ListToolboxConfigsRequest_ToolId_DEFAULT int64
+
+func (p *ListToolboxConfigsRequest) GetToolId() (v int64) {
+	if !p.IsSetToolId() {
+		return ListToolboxConfigsRequest_ToolId_DEFAULT
+	}
+	return *p.ToolId
+}
+
+var ListToolboxConfigsRequest_StudentId_DEFAULT string
+
+func (p *ListToolboxConfigsRequest) GetStudentId() (v string) {
+	if !p.IsSetStudentId() {
+		return ListToolboxConfigsRequest_StudentId_DEFAULT
+	}
+	return *p.StudentId
+}
+
+var ListToolboxConfigsRequest_Platform_DEFAULT string
+
+func (p *ListToolboxConfigsRequest) GetPlatform() (v string) {
+	if !p.IsSetPlatform() {
+		return ListToolboxConfigsRequest_Platform_DEFAULT
+	}
+	return *p.Platform
+}
+
+var ListToolboxConfigsRequest_Version_DEFAULT int64
+
+func (p *ListToolboxConfigsRequest) GetVersion() (v int64) {
+	if !p.IsSetVersion() {
+		return ListToolboxConfigsRequest_Version_DEFAULT
+	}
+	return *p.Version
+}
+func (p *ListToolboxConfigsRequest) SetSecret(val string) {
+	p.Secret = val
+}
+func (p *ListToolboxConfigsRequest) SetPageNum(val *int64) {
+	p.PageNum = val
+}
+func (p *ListToolboxConfigsRequest) SetPageSize(val *int64) {
+	p.PageSize = val
+}
+func (p *ListToolboxConfigsRequest) SetToolId(val *int64) {
+	p.ToolId = val
+}
+func (p *ListToolboxConfigsRequest) SetStudentId(val *string) {
+	p.StudentId = val
+}
+func (p *ListToolboxConfigsRequest) SetPlatform(val *string) {
+	p.Platform = val
+}
+func (p *ListToolboxConfigsRequest) SetVersion(val *int64) {
+	p.Version = val
+}
+
+func (p *ListToolboxConfigsRequest) IsSetPageNum() bool {
+	return p.PageNum != nil
+}
+
+func (p *ListToolboxConfigsRequest) IsSetPageSize() bool {
+	return p.PageSize != nil
+}
+
+func (p *ListToolboxConfigsRequest) IsSetToolId() bool {
+	return p.ToolId != nil
+}
+
+func (p *ListToolboxConfigsRequest) IsSetStudentId() bool {
+	return p.StudentId != nil
+}
+
+func (p *ListToolboxConfigsRequest) IsSetPlatform() bool {
+	return p.Platform != nil
+}
+
+func (p *ListToolboxConfigsRequest) IsSetVersion() bool {
+	return p.Version != nil
+}
+
+func (p *ListToolboxConfigsRequest) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("ListToolboxConfigsRequest(%+v)", *p)
+}
+
+type ListToolboxConfigsResponse struct {
+	Base   *model.BaseResp              `thrift:"base,1,required" frugal:"1,required,model.BaseResp" json:"base"`
+	Config []*model.ToolboxConfigDetail `thrift:"config,2,required" frugal:"2,required,list<model.ToolboxConfigDetail>" json:"config"`
+	Total  int64                        `thrift:"total,3,required" frugal:"3,required,i64" json:"total"`
+}
+
+func NewListToolboxConfigsResponse() *ListToolboxConfigsResponse {
+	return &ListToolboxConfigsResponse{}
+}
+
+func (p *ListToolboxConfigsResponse) InitDefault() {
+}
+
+var ListToolboxConfigsResponse_Base_DEFAULT *model.BaseResp
+
+func (p *ListToolboxConfigsResponse) GetBase() (v *model.BaseResp) {
+	if !p.IsSetBase() {
+		return ListToolboxConfigsResponse_Base_DEFAULT
+	}
+	return p.Base
+}
+
+func (p *ListToolboxConfigsResponse) GetConfig() (v []*model.ToolboxConfigDetail) {
+	return p.Config
+}
+
+func (p *ListToolboxConfigsResponse) GetTotal() (v int64) {
+	return p.Total
+}
+func (p *ListToolboxConfigsResponse) SetBase(val *model.BaseResp) {
+	p.Base = val
+}
+func (p *ListToolboxConfigsResponse) SetConfig(val []*model.ToolboxConfigDetail) {
+	p.Config = val
+}
+func (p *ListToolboxConfigsResponse) SetTotal(val int64) {
+	p.Total = val
+}
+
+func (p *ListToolboxConfigsResponse) IsSetBase() bool {
+	return p.Base != nil
+}
+
+func (p *ListToolboxConfigsResponse) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("ListToolboxConfigsResponse(%+v)", *p)
+}
+
+type GetToolboxConfigByIDRequest struct {
+	Secret   string `thrift:"secret,1,required" frugal:"1,required,string" json:"secret"`
+	ConfigId int64  `thrift:"config_id,2,required" frugal:"2,required,i64" json:"config_id"`
+}
+
+func NewGetToolboxConfigByIDRequest() *GetToolboxConfigByIDRequest {
+	return &GetToolboxConfigByIDRequest{}
+}
+
+func (p *GetToolboxConfigByIDRequest) InitDefault() {
+}
+
+func (p *GetToolboxConfigByIDRequest) GetSecret() (v string) {
+	return p.Secret
+}
+
+func (p *GetToolboxConfigByIDRequest) GetConfigId() (v int64) {
+	return p.ConfigId
+}
+func (p *GetToolboxConfigByIDRequest) SetSecret(val string) {
+	p.Secret = val
+}
+func (p *GetToolboxConfigByIDRequest) SetConfigId(val int64) {
+	p.ConfigId = val
+}
+
+func (p *GetToolboxConfigByIDRequest) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("GetToolboxConfigByIDRequest(%+v)", *p)
+}
+
+type GetToolboxConfigByIDResponse struct {
+	Base   *model.BaseResp            `thrift:"base,1,required" frugal:"1,required,model.BaseResp" json:"base"`
+	Config *model.ToolboxConfigDetail `thrift:"config,2,optional" frugal:"2,optional,model.ToolboxConfigDetail" json:"config,omitempty"`
+}
+
+func NewGetToolboxConfigByIDResponse() *GetToolboxConfigByIDResponse {
+	return &GetToolboxConfigByIDResponse{}
+}
+
+func (p *GetToolboxConfigByIDResponse) InitDefault() {
+}
+
+var GetToolboxConfigByIDResponse_Base_DEFAULT *model.BaseResp
+
+func (p *GetToolboxConfigByIDResponse) GetBase() (v *model.BaseResp) {
+	if !p.IsSetBase() {
+		return GetToolboxConfigByIDResponse_Base_DEFAULT
+	}
+	return p.Base
+}
+
+var GetToolboxConfigByIDResponse_Config_DEFAULT *model.ToolboxConfigDetail
+
+func (p *GetToolboxConfigByIDResponse) GetConfig() (v *model.ToolboxConfigDetail) {
+	if !p.IsSetConfig() {
+		return GetToolboxConfigByIDResponse_Config_DEFAULT
+	}
+	return p.Config
+}
+func (p *GetToolboxConfigByIDResponse) SetBase(val *model.BaseResp) {
+	p.Base = val
+}
+func (p *GetToolboxConfigByIDResponse) SetConfig(val *model.ToolboxConfigDetail) {
+	p.Config = val
+}
+
+func (p *GetToolboxConfigByIDResponse) IsSetBase() bool {
+	return p.Base != nil
+}
+
+func (p *GetToolboxConfigByIDResponse) IsSetConfig() bool {
+	return p.Config != nil
+}
+
+func (p *GetToolboxConfigByIDResponse) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("GetToolboxConfigByIDResponse(%+v)", *p)
+}
+
+type UpdateToolboxConfigRequest struct {
+	Secret    string  `thrift:"secret,1,required" frugal:"1,required,string" json:"secret"`
+	ConfigId  int64   `thrift:"config_id,2,required" frugal:"2,required,i64" json:"config_id"`
+	ToolId    int64   `thrift:"tool_id,3,required" frugal:"3,required,i64" json:"tool_id"`
+	Visible   bool    `thrift:"visible,4,required" frugal:"4,required,bool" json:"visible"`
+	Name      *string `thrift:"name,5,optional" frugal:"5,optional,string" json:"name,omitempty"`
+	Icon      *string `thrift:"icon,6,optional" frugal:"6,optional,string" json:"icon,omitempty"`
+	Type      *string `thrift:"type,7,optional" frugal:"7,optional,string" json:"type,omitempty"`
+	Message   *string `thrift:"message,8,optional" frugal:"8,optional,string" json:"message,omitempty"`
+	Extra     *string `thrift:"extra,9,optional" frugal:"9,optional,string" json:"extra,omitempty"`
+	StudentId *string `thrift:"student_id,10,optional" frugal:"10,optional,string" json:"student_id,omitempty"`
+	Platform  *string `thrift:"platform,11,optional" frugal:"11,optional,string" json:"platform,omitempty"`
+	Version   *int64  `thrift:"version,12,optional" frugal:"12,optional,i64" json:"version,omitempty"`
+}
+
+func NewUpdateToolboxConfigRequest() *UpdateToolboxConfigRequest {
+	return &UpdateToolboxConfigRequest{}
+}
+
+func (p *UpdateToolboxConfigRequest) InitDefault() {
+}
+
+func (p *UpdateToolboxConfigRequest) GetSecret() (v string) {
+	return p.Secret
+}
+
+func (p *UpdateToolboxConfigRequest) GetConfigId() (v int64) {
+	return p.ConfigId
+}
+
+func (p *UpdateToolboxConfigRequest) GetToolId() (v int64) {
+	return p.ToolId
+}
+
+func (p *UpdateToolboxConfigRequest) GetVisible() (v bool) {
+	return p.Visible
+}
+
+var UpdateToolboxConfigRequest_Name_DEFAULT string
+
+func (p *UpdateToolboxConfigRequest) GetName() (v string) {
+	if !p.IsSetName() {
+		return UpdateToolboxConfigRequest_Name_DEFAULT
+	}
+	return *p.Name
+}
+
+var UpdateToolboxConfigRequest_Icon_DEFAULT string
+
+func (p *UpdateToolboxConfigRequest) GetIcon() (v string) {
+	if !p.IsSetIcon() {
+		return UpdateToolboxConfigRequest_Icon_DEFAULT
+	}
+	return *p.Icon
+}
+
+var UpdateToolboxConfigRequest_Type_DEFAULT string
+
+func (p *UpdateToolboxConfigRequest) GetType() (v string) {
+	if !p.IsSetType() {
+		return UpdateToolboxConfigRequest_Type_DEFAULT
+	}
+	return *p.Type
+}
+
+var UpdateToolboxConfigRequest_Message_DEFAULT string
+
+func (p *UpdateToolboxConfigRequest) GetMessage() (v string) {
+	if !p.IsSetMessage() {
+		return UpdateToolboxConfigRequest_Message_DEFAULT
+	}
+	return *p.Message
+}
+
+var UpdateToolboxConfigRequest_Extra_DEFAULT string
+
+func (p *UpdateToolboxConfigRequest) GetExtra() (v string) {
+	if !p.IsSetExtra() {
+		return UpdateToolboxConfigRequest_Extra_DEFAULT
+	}
+	return *p.Extra
+}
+
+var UpdateToolboxConfigRequest_StudentId_DEFAULT string
+
+func (p *UpdateToolboxConfigRequest) GetStudentId() (v string) {
+	if !p.IsSetStudentId() {
+		return UpdateToolboxConfigRequest_StudentId_DEFAULT
+	}
+	return *p.StudentId
+}
+
+var UpdateToolboxConfigRequest_Platform_DEFAULT string
+
+func (p *UpdateToolboxConfigRequest) GetPlatform() (v string) {
+	if !p.IsSetPlatform() {
+		return UpdateToolboxConfigRequest_Platform_DEFAULT
+	}
+	return *p.Platform
+}
+
+var UpdateToolboxConfigRequest_Version_DEFAULT int64
+
+func (p *UpdateToolboxConfigRequest) GetVersion() (v int64) {
+	if !p.IsSetVersion() {
+		return UpdateToolboxConfigRequest_Version_DEFAULT
+	}
+	return *p.Version
+}
+func (p *UpdateToolboxConfigRequest) SetSecret(val string) {
+	p.Secret = val
+}
+func (p *UpdateToolboxConfigRequest) SetConfigId(val int64) {
+	p.ConfigId = val
+}
+func (p *UpdateToolboxConfigRequest) SetToolId(val int64) {
+	p.ToolId = val
+}
+func (p *UpdateToolboxConfigRequest) SetVisible(val bool) {
+	p.Visible = val
+}
+func (p *UpdateToolboxConfigRequest) SetName(val *string) {
+	p.Name = val
+}
+func (p *UpdateToolboxConfigRequest) SetIcon(val *string) {
+	p.Icon = val
+}
+func (p *UpdateToolboxConfigRequest) SetType(val *string) {
+	p.Type = val
+}
+func (p *UpdateToolboxConfigRequest) SetMessage(val *string) {
+	p.Message = val
+}
+func (p *UpdateToolboxConfigRequest) SetExtra(val *string) {
+	p.Extra = val
+}
+func (p *UpdateToolboxConfigRequest) SetStudentId(val *string) {
+	p.StudentId = val
+}
+func (p *UpdateToolboxConfigRequest) SetPlatform(val *string) {
+	p.Platform = val
+}
+func (p *UpdateToolboxConfigRequest) SetVersion(val *int64) {
+	p.Version = val
+}
+
+func (p *UpdateToolboxConfigRequest) IsSetName() bool {
+	return p.Name != nil
+}
+
+func (p *UpdateToolboxConfigRequest) IsSetIcon() bool {
+	return p.Icon != nil
+}
+
+func (p *UpdateToolboxConfigRequest) IsSetType() bool {
+	return p.Type != nil
+}
+
+func (p *UpdateToolboxConfigRequest) IsSetMessage() bool {
+	return p.Message != nil
+}
+
+func (p *UpdateToolboxConfigRequest) IsSetExtra() bool {
+	return p.Extra != nil
+}
+
+func (p *UpdateToolboxConfigRequest) IsSetStudentId() bool {
+	return p.StudentId != nil
+}
+
+func (p *UpdateToolboxConfigRequest) IsSetPlatform() bool {
+	return p.Platform != nil
+}
+
+func (p *UpdateToolboxConfigRequest) IsSetVersion() bool {
+	return p.Version != nil
+}
+
+func (p *UpdateToolboxConfigRequest) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("UpdateToolboxConfigRequest(%+v)", *p)
+}
+
+type UpdateToolboxConfigResponse struct {
+	Base   *model.BaseResp            `thrift:"base,1,required" frugal:"1,required,model.BaseResp" json:"base"`
+	Config *model.ToolboxConfigDetail `thrift:"config,2,optional" frugal:"2,optional,model.ToolboxConfigDetail" json:"config,omitempty"`
+}
+
+func NewUpdateToolboxConfigResponse() *UpdateToolboxConfigResponse {
+	return &UpdateToolboxConfigResponse{}
+}
+
+func (p *UpdateToolboxConfigResponse) InitDefault() {
+}
+
+var UpdateToolboxConfigResponse_Base_DEFAULT *model.BaseResp
+
+func (p *UpdateToolboxConfigResponse) GetBase() (v *model.BaseResp) {
+	if !p.IsSetBase() {
+		return UpdateToolboxConfigResponse_Base_DEFAULT
+	}
+	return p.Base
+}
+
+var UpdateToolboxConfigResponse_Config_DEFAULT *model.ToolboxConfigDetail
+
+func (p *UpdateToolboxConfigResponse) GetConfig() (v *model.ToolboxConfigDetail) {
+	if !p.IsSetConfig() {
+		return UpdateToolboxConfigResponse_Config_DEFAULT
+	}
+	return p.Config
+}
+func (p *UpdateToolboxConfigResponse) SetBase(val *model.BaseResp) {
+	p.Base = val
+}
+func (p *UpdateToolboxConfigResponse) SetConfig(val *model.ToolboxConfigDetail) {
+	p.Config = val
+}
+
+func (p *UpdateToolboxConfigResponse) IsSetBase() bool {
+	return p.Base != nil
+}
+
+func (p *UpdateToolboxConfigResponse) IsSetConfig() bool {
+	return p.Config != nil
+}
+
+func (p *UpdateToolboxConfigResponse) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("UpdateToolboxConfigResponse(%+v)", *p)
+}
+
+type DeleteToolboxConfigRequest struct {
+	Secret   string `thrift:"secret,1,required" frugal:"1,required,string" json:"secret"`
+	ConfigId int64  `thrift:"config_id,2,required" frugal:"2,required,i64" json:"config_id"`
+}
+
+func NewDeleteToolboxConfigRequest() *DeleteToolboxConfigRequest {
+	return &DeleteToolboxConfigRequest{}
+}
+
+func (p *DeleteToolboxConfigRequest) InitDefault() {
+}
+
+func (p *DeleteToolboxConfigRequest) GetSecret() (v string) {
+	return p.Secret
+}
+
+func (p *DeleteToolboxConfigRequest) GetConfigId() (v int64) {
+	return p.ConfigId
+}
+func (p *DeleteToolboxConfigRequest) SetSecret(val string) {
+	p.Secret = val
+}
+func (p *DeleteToolboxConfigRequest) SetConfigId(val int64) {
+	p.ConfigId = val
+}
+
+func (p *DeleteToolboxConfigRequest) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DeleteToolboxConfigRequest(%+v)", *p)
+}
+
+type DeleteToolboxConfigResponse struct {
+	Base *model.BaseResp `thrift:"base,1,required" frugal:"1,required,model.BaseResp" json:"base"`
+}
+
+func NewDeleteToolboxConfigResponse() *DeleteToolboxConfigResponse {
+	return &DeleteToolboxConfigResponse{}
+}
+
+func (p *DeleteToolboxConfigResponse) InitDefault() {
+}
+
+var DeleteToolboxConfigResponse_Base_DEFAULT *model.BaseResp
+
+func (p *DeleteToolboxConfigResponse) GetBase() (v *model.BaseResp) {
+	if !p.IsSetBase() {
+		return DeleteToolboxConfigResponse_Base_DEFAULT
+	}
+	return p.Base
+}
+func (p *DeleteToolboxConfigResponse) SetBase(val *model.BaseResp) {
+	p.Base = val
+}
+
+func (p *DeleteToolboxConfigResponse) IsSetBase() bool {
+	return p.Base != nil
+}
+
+func (p *DeleteToolboxConfigResponse) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DeleteToolboxConfigResponse(%+v)", *p)
+}
+
+type TracePingRequest struct {
+}
+
+func NewTracePingRequest() *TracePingRequest {
+	return &TracePingRequest{}
+}
+
+func (p *TracePingRequest) InitDefault() {
+}
+
+func (p *TracePingRequest) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("TracePingRequest(%+v)", *p)
+}
+
+type TracePingResponse struct {
+	Base    *model.BaseResp `thrift:"base,1,required" frugal:"1,required,model.BaseResp" json:"base"`
+	Message string          `thrift:"message,2,required" frugal:"2,required,string" json:"message"`
+}
+
+func NewTracePingResponse() *TracePingResponse {
+	return &TracePingResponse{}
+}
+
+func (p *TracePingResponse) InitDefault() {
+}
+
+var TracePingResponse_Base_DEFAULT *model.BaseResp
+
+func (p *TracePingResponse) GetBase() (v *model.BaseResp) {
+	if !p.IsSetBase() {
+		return TracePingResponse_Base_DEFAULT
+	}
+	return p.Base
+}
+
+func (p *TracePingResponse) GetMessage() (v string) {
+	return p.Message
+}
+func (p *TracePingResponse) SetBase(val *model.BaseResp) {
+	p.Base = val
+}
+func (p *TracePingResponse) SetMessage(val string) {
+	p.Message = val
+}
+
+func (p *TracePingResponse) IsSetBase() bool {
+	return p.Base != nil
+}
+
+func (p *TracePingResponse) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("TracePingResponse(%+v)", *p)
+}
+
+type GetSignedLocationApiUrlRequest struct {
+	Location string `thrift:"location,1,required" frugal:"1,required,string" json:"location"`
+}
+
+func NewGetSignedLocationApiUrlRequest() *GetSignedLocationApiUrlRequest {
+	return &GetSignedLocationApiUrlRequest{}
+}
+
+func (p *GetSignedLocationApiUrlRequest) InitDefault() {
+}
+
+func (p *GetSignedLocationApiUrlRequest) GetLocation() (v string) {
+	return p.Location
+}
+func (p *GetSignedLocationApiUrlRequest) SetLocation(val string) {
+	p.Location = val
+}
+
+func (p *GetSignedLocationApiUrlRequest) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("GetSignedLocationApiUrlRequest(%+v)", *p)
+}
+
+type GetSignedLocationApiUrlResponse struct {
+	Base      *model.BaseResp   `thrift:"base,1,required" frugal:"1,required,model.BaseResp" json:"base"`
+	SignedUrl string            `thrift:"signed_url,2,required" frugal:"2,required,string" json:"signed_url"`
+	Headers   map[string]string `thrift:"headers,3,required" frugal:"3,required,map<string:string>" json:"headers"`
+}
+
+func NewGetSignedLocationApiUrlResponse() *GetSignedLocationApiUrlResponse {
+	return &GetSignedLocationApiUrlResponse{}
+}
+
+func (p *GetSignedLocationApiUrlResponse) InitDefault() {
+}
+
+var GetSignedLocationApiUrlResponse_Base_DEFAULT *model.BaseResp
+
+func (p *GetSignedLocationApiUrlResponse) GetBase() (v *model.BaseResp) {
+	if !p.IsSetBase() {
+		return GetSignedLocationApiUrlResponse_Base_DEFAULT
+	}
+	return p.Base
+}
+
+func (p *GetSignedLocationApiUrlResponse) GetSignedUrl() (v string) {
+	return p.SignedUrl
+}
+
+func (p *GetSignedLocationApiUrlResponse) GetHeaders() (v map[string]string) {
+	return p.Headers
+}
+func (p *GetSignedLocationApiUrlResponse) SetBase(val *model.BaseResp) {
+	p.Base = val
+}
+func (p *GetSignedLocationApiUrlResponse) SetSignedUrl(val string) {
+	p.SignedUrl = val
+}
+func (p *GetSignedLocationApiUrlResponse) SetHeaders(val map[string]string) {
+	p.Headers = val
+}
+
+func (p *GetSignedLocationApiUrlResponse) IsSetBase() bool {
+	return p.Base != nil
+}
+
+func (p *GetSignedLocationApiUrlResponse) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("GetSignedLocationApiUrlResponse(%+v)", *p)
 }
 
 type CommonService interface {
@@ -822,9 +1578,23 @@ type CommonService interface {
 
 	GetNotices(ctx context.Context, req *NoticeRequest) (r *NoticeResponse, err error)
 
+	GetJobFair(ctx context.Context, req *JobFairRequest) (r *JobFairResponse, err error)
+
 	GetContributorInfo(ctx context.Context, req *GetContributorInfoRequest) (r *GetContributorInfoResponse, err error)
 
 	GetToolboxConfig(ctx context.Context, req *GetToolboxConfigRequest) (r *GetToolboxConfigResponse, err error)
 
-	PutToolboxConfig(ctx context.Context, req *PutToolboxConfigRequest) (r *PutToolboxConfigResponse, err error)
+	CreateToolboxConfig(ctx context.Context, req *CreateToolboxConfigRequest) (r *CreateToolboxConfigResponse, err error)
+
+	ListToolboxConfigs(ctx context.Context, req *ListToolboxConfigsRequest) (r *ListToolboxConfigsResponse, err error)
+
+	GetToolboxConfigByID(ctx context.Context, req *GetToolboxConfigByIDRequest) (r *GetToolboxConfigByIDResponse, err error)
+
+	UpdateToolboxConfig(ctx context.Context, req *UpdateToolboxConfigRequest) (r *UpdateToolboxConfigResponse, err error)
+
+	DeleteToolboxConfig(ctx context.Context, req *DeleteToolboxConfigRequest) (r *DeleteToolboxConfigResponse, err error)
+
+	TracePing(ctx context.Context, req *TracePingRequest) (r *TracePingResponse, err error)
+
+	GetSignedLocationApiUrl(ctx context.Context, req *GetSignedLocationApiUrlRequest) (r *GetSignedLocationApiUrlResponse, err error)
 }

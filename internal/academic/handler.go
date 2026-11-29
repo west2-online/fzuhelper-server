@@ -24,9 +24,13 @@ import (
 	"github.com/west2-online/fzuhelper-server/kitex_gen/academic"
 	"github.com/west2-online/fzuhelper-server/pkg/base"
 	metainfoContext "github.com/west2-online/fzuhelper-server/pkg/base/context"
+	"github.com/west2-online/fzuhelper-server/pkg/constants"
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
+	"github.com/west2-online/fzuhelper-server/pkg/singleflight"
 	"github.com/west2-online/fzuhelper-server/pkg/taskqueue"
 	"github.com/west2-online/fzuhelper-server/pkg/utils"
+	"github.com/west2-online/jwch"
+	"github.com/west2-online/yjsy"
 )
 
 // AcademicServiceImpl implements the last service interface defined in the IDL.
@@ -50,8 +54,13 @@ func (s *AcademicServiceImpl) GetScores(ctx context.Context, _ *academic.GetScor
 		resp.Base = base.BuildBaseResp(errno.ErrNoWithPreMessage(err, "Academic.GetScores: Get login data failed"))
 		return resp, nil
 	}
-	if utils.IsGraduate(loginData.Id) {
-		scores, err := service.NewAcademicService(ctx, s.ClientSet, s.taskQueue).GetScoresYjsy(loginData)
+	stuId := metainfoContext.ExtractIDFromLoginData(loginData)
+	isGraduate := utils.IsGraduate(loginData.Id)
+	key := singleflight.Key(constants.SingleflightScoresPrefix, stuId, isGraduate)
+	if isGraduate {
+		scores, err := singleflight.Do(key, func() ([]*yjsy.Mark, error) {
+			return service.NewAcademicService(ctx, s.ClientSet, s.taskQueue).GetScoresYjsy(loginData)
+		})
 		resp.Base = base.BuildBaseResp(err)
 		if err != nil {
 			return resp, nil
@@ -59,7 +68,9 @@ func (s *AcademicServiceImpl) GetScores(ctx context.Context, _ *academic.GetScor
 		resp.Scores = pack.BuildScoresYjsy(scores)
 		return resp, nil
 	} else {
-		scores, err := service.NewAcademicService(ctx, s.ClientSet, s.taskQueue).GetScores(loginData)
+		scores, err := singleflight.Do(key, func() ([]*jwch.Mark, error) {
+			return service.NewAcademicService(ctx, s.ClientSet, s.taskQueue).GetScores(loginData)
+		})
 		resp.Base = base.BuildBaseResp(err)
 		if err != nil {
 			return resp, nil
