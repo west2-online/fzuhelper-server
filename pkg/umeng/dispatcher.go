@@ -132,6 +132,8 @@ func (d *asyncDispatcher) wait() {
 
 	if d.dailyCount >= d.dailyLimit {
 		nextDay := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, now.Location())
+		logger.Warnf("umeng.dispatcher: daily limit reached, sleep until %s, daily_count=%d/%d pending=%d",
+			nextDay.Format(time.DateTime), d.dailyCount, d.dailyLimit, len(d.ch))
 		time.Sleep(time.Until(nextDay))
 		d.dailyCount = 0
 		d.lastResetDate = time.Now()

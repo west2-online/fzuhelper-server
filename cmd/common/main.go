@@ -226,10 +226,9 @@ func syncNoticeTask(ctx context.Context) error {
 				"教务处",
 				deeplink,
 			)
-			logger.WithCtx(ctx).Infof("notice sync task: notice send success")
 			return nil
 		}); !ok {
-			logger.WithCtx(ctx).Errorf("umeng async queue full, drop notice notification")
+			logger.WithCtx(ctx).Errorf("umeng async queue full, drop notice notification, title=%q url=%s", info.Title, info.URL)
 		}
 	}
 	return nil
