@@ -19,12 +19,14 @@ package service
 import (
 	"context"
 	"fmt"
+	"math"
 	"strconv"
 	"testing"
 	"time"
 
 	"github.com/bytedance/mockey"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
 	"github.com/west2-online/fzuhelper-server/pkg/base"
@@ -360,4 +362,37 @@ func TestGetUserInfoYjsy(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestAccountDeletionAdmin(t *testing.T) {
+	svc := &UserService{ctx: t.Context(), db: &db.Database{User: new(userDB.DBUser)}}
+	mockey.PatchConvey("both management operations require the admin secret", t, func() {
+		mockey.Mock(utils.CheckPwd).Return(false).Build()
+		_, _, err := svc.ListAccountDeletionRequests("wrong", "", 1, 20)
+		require.ErrorIs(t, err, errno.AuthInvalid)
+		require.ErrorIs(t, svc.CompleteAccountDeletion("wrong", 1), errno.AuthInvalid)
+	})
+	mockey.PatchConvey("pagination and validation", t, func() {
+		mockey.Mock(utils.CheckPwd).Return(true).Build()
+		var offsets, limits []int
+		mockey.Mock((*userDB.DBUser).ListAccountDeletionRequests).To(func(
+			_ *userDB.DBUser, _ context.Context, status string, offset, limit int,
+		) ([]dbmodel.AccountDeletionRequest, int64, error) {
+			require.Equal(t, dbmodel.DeletionPending, status)
+			offsets = append(offsets, offset)
+			limits = append(limits, limit)
+			return nil, 0, nil
+		}).Build()
+		_, _, err := svc.ListAccountDeletionRequests("admin", dbmodel.DeletionPending, 0, 0)
+		require.NoError(t, err)
+		_, _, err = svc.ListAccountDeletionRequests("admin", dbmodel.DeletionPending, 3, 150)
+		require.NoError(t, err)
+		require.Equal(t, []int{0, 200}, offsets)
+		require.Equal(t, []int{20, 100}, limits)
+		_, _, err = svc.ListAccountDeletionRequests("admin", "invalid", 1, 20)
+		require.Error(t, err)
+		_, _, err = svc.ListAccountDeletionRequests("admin", "", math.MaxInt64, 100)
+		require.Error(t, err)
+		require.Error(t, svc.CompleteAccountDeletion("admin", 0))
+	})
 }

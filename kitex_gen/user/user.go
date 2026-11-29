@@ -21,7 +21,6 @@ package user
 import (
 	"context"
 	"fmt"
-
 	"github.com/west2-online/fzuhelper-server/kitex_gen/model"
 )
 
@@ -782,7 +781,318 @@ func (p *ReorderFriendListResponse) String() string {
 	return fmt.Sprintf("ReorderFriendListResponse(%+v)", *p)
 }
 
+type SubmitAccountDeletionRequest struct {
+	StuId string `thrift:"stu_id,1,required" frugal:"1,required,string" json:"stu_id"`
+}
+
+func NewSubmitAccountDeletionRequest() *SubmitAccountDeletionRequest {
+	return &SubmitAccountDeletionRequest{}
+}
+
+func (p *SubmitAccountDeletionRequest) InitDefault() {
+}
+
+func (p *SubmitAccountDeletionRequest) GetStuId() (v string) {
+	return p.StuId
+}
+func (p *SubmitAccountDeletionRequest) SetStuId(val string) {
+	p.StuId = val
+}
+
+func (p *SubmitAccountDeletionRequest) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("SubmitAccountDeletionRequest(%+v)", *p)
+}
+
+type SubmitAccountDeletionResponse struct {
+	Base   *model.BaseResp              `thrift:"base,1,required" frugal:"1,required,model.BaseResp" json:"base"`
+	Record *model.AccountDeletionRecord `thrift:"record,2,optional" frugal:"2,optional,model.AccountDeletionRecord" json:"record,omitempty"`
+}
+
+func NewSubmitAccountDeletionResponse() *SubmitAccountDeletionResponse {
+	return &SubmitAccountDeletionResponse{}
+}
+
+func (p *SubmitAccountDeletionResponse) InitDefault() {
+}
+
+var SubmitAccountDeletionResponse_Base_DEFAULT *model.BaseResp
+
+func (p *SubmitAccountDeletionResponse) GetBase() (v *model.BaseResp) {
+	if !p.IsSetBase() {
+		return SubmitAccountDeletionResponse_Base_DEFAULT
+	}
+	return p.Base
+}
+
+var SubmitAccountDeletionResponse_Record_DEFAULT *model.AccountDeletionRecord
+
+func (p *SubmitAccountDeletionResponse) GetRecord() (v *model.AccountDeletionRecord) {
+	if !p.IsSetRecord() {
+		return SubmitAccountDeletionResponse_Record_DEFAULT
+	}
+	return p.Record
+}
+func (p *SubmitAccountDeletionResponse) SetBase(val *model.BaseResp) {
+	p.Base = val
+}
+func (p *SubmitAccountDeletionResponse) SetRecord(val *model.AccountDeletionRecord) {
+	p.Record = val
+}
+
+func (p *SubmitAccountDeletionResponse) IsSetBase() bool {
+	return p.Base != nil
+}
+
+func (p *SubmitAccountDeletionResponse) IsSetRecord() bool {
+	return p.Record != nil
+}
+
+func (p *SubmitAccountDeletionResponse) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("SubmitAccountDeletionResponse(%+v)", *p)
+}
+
+type ListAccountDeletionRequestsRequest struct {
+	Secret   string  `thrift:"secret,1,required" frugal:"1,required,string" json:"secret"`
+	PageNum  *int64  `thrift:"page_num,2,optional" frugal:"2,optional,i64" json:"page_num,omitempty"`
+	PageSize *int64  `thrift:"page_size,3,optional" frugal:"3,optional,i64" json:"page_size,omitempty"`
+	Status   *string `thrift:"status,4,optional" frugal:"4,optional,string" json:"status,omitempty"`
+}
+
+func NewListAccountDeletionRequestsRequest() *ListAccountDeletionRequestsRequest {
+	return &ListAccountDeletionRequestsRequest{}
+}
+
+func (p *ListAccountDeletionRequestsRequest) InitDefault() {
+}
+
+func (p *ListAccountDeletionRequestsRequest) GetSecret() (v string) {
+	return p.Secret
+}
+
+var ListAccountDeletionRequestsRequest_PageNum_DEFAULT int64
+
+func (p *ListAccountDeletionRequestsRequest) GetPageNum() (v int64) {
+	if !p.IsSetPageNum() {
+		return ListAccountDeletionRequestsRequest_PageNum_DEFAULT
+	}
+	return *p.PageNum
+}
+
+var ListAccountDeletionRequestsRequest_PageSize_DEFAULT int64
+
+func (p *ListAccountDeletionRequestsRequest) GetPageSize() (v int64) {
+	if !p.IsSetPageSize() {
+		return ListAccountDeletionRequestsRequest_PageSize_DEFAULT
+	}
+	return *p.PageSize
+}
+
+var ListAccountDeletionRequestsRequest_Status_DEFAULT string
+
+func (p *ListAccountDeletionRequestsRequest) GetStatus() (v string) {
+	if !p.IsSetStatus() {
+		return ListAccountDeletionRequestsRequest_Status_DEFAULT
+	}
+	return *p.Status
+}
+func (p *ListAccountDeletionRequestsRequest) SetSecret(val string) {
+	p.Secret = val
+}
+func (p *ListAccountDeletionRequestsRequest) SetPageNum(val *int64) {
+	p.PageNum = val
+}
+func (p *ListAccountDeletionRequestsRequest) SetPageSize(val *int64) {
+	p.PageSize = val
+}
+func (p *ListAccountDeletionRequestsRequest) SetStatus(val *string) {
+	p.Status = val
+}
+
+func (p *ListAccountDeletionRequestsRequest) IsSetPageNum() bool {
+	return p.PageNum != nil
+}
+
+func (p *ListAccountDeletionRequestsRequest) IsSetPageSize() bool {
+	return p.PageSize != nil
+}
+
+func (p *ListAccountDeletionRequestsRequest) IsSetStatus() bool {
+	return p.Status != nil
+}
+
+func (p *ListAccountDeletionRequestsRequest) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("ListAccountDeletionRequestsRequest(%+v)", *p)
+}
+
+type ListAccountDeletionRequestsResponse struct {
+	Base  *model.BaseResp                `thrift:"base,1,required" frugal:"1,required,model.BaseResp" json:"base"`
+	Items []*model.AccountDeletionRecord `thrift:"items,2,optional" frugal:"2,optional,list<model.AccountDeletionRecord>" json:"items,omitempty"`
+	Total int64                          `thrift:"total,3,required" frugal:"3,required,i64" json:"total"`
+}
+
+func NewListAccountDeletionRequestsResponse() *ListAccountDeletionRequestsResponse {
+	return &ListAccountDeletionRequestsResponse{}
+}
+
+func (p *ListAccountDeletionRequestsResponse) InitDefault() {
+}
+
+var ListAccountDeletionRequestsResponse_Base_DEFAULT *model.BaseResp
+
+func (p *ListAccountDeletionRequestsResponse) GetBase() (v *model.BaseResp) {
+	if !p.IsSetBase() {
+		return ListAccountDeletionRequestsResponse_Base_DEFAULT
+	}
+	return p.Base
+}
+
+var ListAccountDeletionRequestsResponse_Items_DEFAULT []*model.AccountDeletionRecord
+
+func (p *ListAccountDeletionRequestsResponse) GetItems() (v []*model.AccountDeletionRecord) {
+	if !p.IsSetItems() {
+		return ListAccountDeletionRequestsResponse_Items_DEFAULT
+	}
+	return p.Items
+}
+
+func (p *ListAccountDeletionRequestsResponse) GetTotal() (v int64) {
+	return p.Total
+}
+func (p *ListAccountDeletionRequestsResponse) SetBase(val *model.BaseResp) {
+	p.Base = val
+}
+func (p *ListAccountDeletionRequestsResponse) SetItems(val []*model.AccountDeletionRecord) {
+	p.Items = val
+}
+func (p *ListAccountDeletionRequestsResponse) SetTotal(val int64) {
+	p.Total = val
+}
+
+func (p *ListAccountDeletionRequestsResponse) IsSetBase() bool {
+	return p.Base != nil
+}
+
+func (p *ListAccountDeletionRequestsResponse) IsSetItems() bool {
+	return p.Items != nil
+}
+
+func (p *ListAccountDeletionRequestsResponse) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("ListAccountDeletionRequestsResponse(%+v)", *p)
+}
+
+type CompleteAccountDeletionRequest struct {
+	Secret string `thrift:"secret,1,required" frugal:"1,required,string" json:"secret"`
+	Id     int64  `thrift:"id,2,required" frugal:"2,required,i64" json:"id"`
+}
+
+func NewCompleteAccountDeletionRequest() *CompleteAccountDeletionRequest {
+	return &CompleteAccountDeletionRequest{}
+}
+
+func (p *CompleteAccountDeletionRequest) InitDefault() {
+}
+
+func (p *CompleteAccountDeletionRequest) GetSecret() (v string) {
+	return p.Secret
+}
+
+func (p *CompleteAccountDeletionRequest) GetId() (v int64) {
+	return p.Id
+}
+func (p *CompleteAccountDeletionRequest) SetSecret(val string) {
+	p.Secret = val
+}
+func (p *CompleteAccountDeletionRequest) SetId(val int64) {
+	p.Id = val
+}
+
+func (p *CompleteAccountDeletionRequest) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("CompleteAccountDeletionRequest(%+v)", *p)
+}
+
+type CancelAccountDeletionOnLoginRequest struct {
+	StuId string `thrift:"stu_id,1,required" frugal:"1,required,string" json:"stu_id"`
+}
+
+func NewCancelAccountDeletionOnLoginRequest() *CancelAccountDeletionOnLoginRequest {
+	return &CancelAccountDeletionOnLoginRequest{}
+}
+
+func (p *CancelAccountDeletionOnLoginRequest) InitDefault() {
+}
+
+func (p *CancelAccountDeletionOnLoginRequest) GetStuId() (v string) {
+	return p.StuId
+}
+func (p *CancelAccountDeletionOnLoginRequest) SetStuId(val string) {
+	p.StuId = val
+}
+
+func (p *CancelAccountDeletionOnLoginRequest) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("CancelAccountDeletionOnLoginRequest(%+v)", *p)
+}
+
+type AccountDeletionActionResponse struct {
+	Base *model.BaseResp `thrift:"base,1,required" frugal:"1,required,model.BaseResp" json:"base"`
+}
+
+func NewAccountDeletionActionResponse() *AccountDeletionActionResponse {
+	return &AccountDeletionActionResponse{}
+}
+
+func (p *AccountDeletionActionResponse) InitDefault() {
+}
+
+var AccountDeletionActionResponse_Base_DEFAULT *model.BaseResp
+
+func (p *AccountDeletionActionResponse) GetBase() (v *model.BaseResp) {
+	if !p.IsSetBase() {
+		return AccountDeletionActionResponse_Base_DEFAULT
+	}
+	return p.Base
+}
+func (p *AccountDeletionActionResponse) SetBase(val *model.BaseResp) {
+	p.Base = val
+}
+
+func (p *AccountDeletionActionResponse) IsSetBase() bool {
+	return p.Base != nil
+}
+
+func (p *AccountDeletionActionResponse) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("AccountDeletionActionResponse(%+v)", *p)
+}
+
 type UserService interface {
+	SubmitAccountDeletion(ctx context.Context, request *SubmitAccountDeletionRequest) (r *SubmitAccountDeletionResponse, err error)
+
+	ListAccountDeletionRequests(ctx context.Context, request *ListAccountDeletionRequestsRequest) (r *ListAccountDeletionRequestsResponse, err error)
+
+	CompleteAccountDeletion(ctx context.Context, request *CompleteAccountDeletionRequest) (r *AccountDeletionActionResponse, err error)
+
+	CancelAccountDeletionOnLogin(ctx context.Context, request *CancelAccountDeletionOnLoginRequest) (r *AccountDeletionActionResponse, err error)
+
 	GetLoginData(ctx context.Context, req *GetLoginDataRequest) (r *GetLoginDataResponse, err error)
 
 	GetUserInfo(ctx context.Context, request *GetUserInfoRequest) (r *GetUserInfoResponse, err error)

@@ -21,10 +21,12 @@ package api
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/cloudwego/hertz/pkg/app"
 
 	"github.com/west2-online/fzuhelper-server/api/model/api"
+	apimodel "github.com/west2-online/fzuhelper-server/api/model/model"
 	"github.com/west2-online/fzuhelper-server/api/mw"
 	"github.com/west2-online/fzuhelper-server/api/pack"
 	"github.com/west2-online/fzuhelper-server/api/rpc"
@@ -32,6 +34,7 @@ import (
 	metainfocontext "github.com/west2-online/fzuhelper-server/pkg/base/context"
 	"github.com/west2-online/fzuhelper-server/pkg/constants"
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
+	"github.com/west2-online/fzuhelper-server/pkg/logger"
 	"github.com/west2-online/fzuhelper-server/pkg/utils"
 	"github.com/west2-online/jwch"
 	"github.com/west2-online/yjsy"
@@ -93,7 +96,7 @@ func RefreshToken(ctx context.Context, c *app.RequestContext) {
 }
 
 // GetToken 基于用户校验刷新两个 Token
-// @router /api/v1/login/access-token [POST]
+// @router /api/v1/login/access-token [GET]
 func GetToken(ctx context.Context, c *app.RequestContext) {
 	// 这个 ID 通常是 202412615623052106112，可以明显看到学号和日期，我们截取后 9 位作为学号来验证活跃
 	identifier := c.Request.Header.Get("id")
@@ -101,12 +104,14 @@ func GetToken(ctx context.Context, c *app.RequestContext) {
 	cookies := c.Request.Header.Get("cookies")
 	// id 有 5 个前导 0 代表研究生访问
 	if utils.IsGraduate(identifier) {
-		err := yjsy.NewStudent().
-			WithUser(id, "").
-			WithLoginData(utils.ParseCookies(cookies)).
-			CheckSession()
+		// The profile verifies both the session and the student to whom it belongs.
+		info, err := yjsy.NewStudent().WithLoginData(utils.ParseCookies(cookies)).GetStudentInfo()
 		if err != nil {
 			pack.RespError(c, errno.AuthError.WithMessage(fmt.Sprintf("(yjsy) check id and session failed(%v), err: %v", identifier, err)))
+			return
+		}
+		if id == "" || info == nil || strings.TrimSpace(info.StuID) != id {
+			pack.RespError(c, errno.AuthInvalid)
 			return
 		}
 	} else {
@@ -123,6 +128,11 @@ func GetToken(ctx context.Context, c *app.RequestContext) {
 	access, refresh, err := mw.CreateAllToken(id)
 	if err != nil {
 		pack.RespError(c, err)
+		return
+	}
+	if err = rpc.CancelAccountDeletionOnLoginRPC(ctx, id); err != nil {
+		logger.WithCtx(ctx).Errorf("CancelAccountDeletionOnLoginRPC: %v", err)
+		pack.RespError(c, errno.InternalServiceError.WithMessage("登录暂未完成，请重试"))
 		return
 	}
 	c.Header(constants.AccessTokenHeader, access)
@@ -281,6 +291,59 @@ func ReorderFriendList(ctx context.Context, c *app.RequestContext) {
 	err = rpc.ReorderFriendListRPC(ctx, &user.ReorderFriendListRequest{
 		FriendIds: req.FriendIds,
 	})
+	if err != nil {
+		pack.RespError(c, err)
+		return
+	}
+	pack.RespSuccess(c)
+}
+
+// SubmitAccountDeletion records a request for the identity verified by mw.Auth.
+func SubmitAccountDeletion(ctx context.Context, c *app.RequestContext) {
+	stuID := c.GetString(constants.StuIDContextKey)
+	if stuID == "" {
+		pack.RespError(c, errno.AuthMissing)
+		return
+	}
+	record, err := rpc.SubmitAccountDeletionRPC(ctx, stuID)
+	if err != nil {
+		pack.RespError(c, err)
+		return
+	}
+	pack.RespData(c, &api.SubmitAccountDeletionResponse{ID: record.Id, Status: record.Status, CooldownEndsAt: record.CooldownEndsAt})
+}
+
+func ListAccountDeletionRequests(ctx context.Context, c *app.RequestContext) {
+	var req api.ListAccountDeletionRequestsRequest
+	if err := c.BindQuery(&req); err != nil {
+		pack.RespError(c, errno.ParamError.WithError(err))
+		return
+	}
+	resp, err := rpc.ListAccountDeletionRequestsRPC(ctx, &user.ListAccountDeletionRequestsRequest{
+		Secret: string(c.GetHeader("X-Admin-Secret")), PageNum: req.PageNum, PageSize: req.PageSize, Status: req.Status,
+	})
+	if err != nil {
+		pack.RespError(c, err)
+		return
+	}
+
+	items := make([]*apimodel.AccountDeletionRecord, 0, len(resp.Items))
+	for _, r := range resp.Items {
+		items = append(items, &apimodel.AccountDeletionRecord{
+			ID: r.Id, StuID: r.StuId, Status: r.Status, FirstSubmittedAt: r.FirstSubmittedAt,
+			LastSubmittedAt: r.LastSubmittedAt, CooldownEndsAt: r.CooldownEndsAt, ResolvedAt: r.ResolvedAt,
+		})
+	}
+	pack.RespList(c, &api.ListAccountDeletionRequestsResponse{Items: items, Total: resp.Total})
+}
+
+func CompleteAccountDeletion(ctx context.Context, c *app.RequestContext) {
+	var req api.CompleteAccountDeletionRequest
+	if err := c.BindPath(&req); err != nil {
+		pack.RespError(c, errno.ParamError.WithError(err))
+		return
+	}
+	err := rpc.CompleteAccountDeletionRPC(ctx, &user.CompleteAccountDeletionRequest{Secret: string(c.GetHeader("X-Admin-Secret")), Id: req.ID})
 	if err != nil {
 		pack.RespError(c, err)
 		return

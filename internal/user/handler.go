@@ -262,3 +262,46 @@ func (s *UserServiceImpl) ReorderFriendList(ctx context.Context, request *user.R
 	resp.Base = base.BuildSuccessResp()
 	return resp, nil
 }
+
+func (s *UserServiceImpl) SubmitAccountDeletion(
+	ctx context.Context, req *user.SubmitAccountDeletionRequest,
+) (*user.SubmitAccountDeletionResponse, error) {
+	svc := service.NewUserService(ctx, "", nil, s.ClientSet, s.taskQueue)
+	record, err := svc.SubmitAccountDeletion(req.StuId)
+	resp := &user.SubmitAccountDeletionResponse{Base: base.BuildRespAndLog(err)}
+	if err == nil {
+		resp.Record = pack.AccountDeletionRecord(record)
+	}
+	return resp, nil
+}
+
+func (s *UserServiceImpl) CancelAccountDeletionOnLogin(
+	ctx context.Context, req *user.CancelAccountDeletionOnLoginRequest,
+) (*user.AccountDeletionActionResponse, error) {
+	svc := service.NewUserService(ctx, "", nil, s.ClientSet, s.taskQueue)
+	err := svc.CancelAccountDeletionOnLogin(req.StuId)
+	return &user.AccountDeletionActionResponse{Base: base.BuildRespAndLog(err)}, nil
+}
+
+func (s *UserServiceImpl) CompleteAccountDeletion(
+	ctx context.Context, req *user.CompleteAccountDeletionRequest,
+) (*user.AccountDeletionActionResponse, error) {
+	svc := service.NewUserService(ctx, "", nil, s.ClientSet, s.taskQueue)
+	err := svc.CompleteAccountDeletion(req.Secret, req.Id)
+	return &user.AccountDeletionActionResponse{Base: base.BuildRespAndLog(err)}, nil
+}
+
+func (s *UserServiceImpl) ListAccountDeletionRequests(
+	ctx context.Context, req *user.ListAccountDeletionRequestsRequest,
+) (*user.ListAccountDeletionRequestsResponse, error) {
+	svc := service.NewUserService(ctx, "", nil, s.ClientSet, s.taskQueue)
+	records, total, err := svc.ListAccountDeletionRequests(req.Secret, req.GetStatus(), req.GetPageNum(), req.GetPageSize())
+	resp := &user.ListAccountDeletionRequestsResponse{Base: base.BuildRespAndLog(err), Total: total}
+	if err == nil {
+		resp.Items = make([]*model.AccountDeletionRecord, 0, len(records))
+		for i := range records {
+			resp.Items = append(resp.Items, pack.AccountDeletionRecord(&records[i]))
+		}
+	}
+	return resp, nil
+}

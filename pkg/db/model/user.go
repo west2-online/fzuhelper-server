@@ -51,3 +51,19 @@ type UserFriend struct {
 	OrderSeq  int64
 	CreatedAt time.Time
 }
+
+const (
+	DeletionPending   = "pending"
+	DeletionCancelled = "cancelled" //nolint:misspell // Wire and database status.
+	DeletionCompleted = "completed"
+)
+
+type AccountDeletionRequest struct {
+	ID               int64
+	StuID            string
+	Status           string
+	FirstSubmittedAt time.Time
+	LastSubmittedAt  time.Time
+	CooldownEndsAt   time.Time
+	ResolvedAt       *time.Time
+}

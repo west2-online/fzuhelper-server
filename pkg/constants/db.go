@@ -28,6 +28,7 @@ const (
 // Table Name
 const (
 	UserTableName                = "student"
+	AccountDeletionTableName     = "account_deletion_request"
 	UserRelationTableName        = "follow_relation"
 	CourseTableName              = "course"
 	ExamOfferingsTableName       = "exam_offerings"

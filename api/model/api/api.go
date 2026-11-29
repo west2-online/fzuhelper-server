@@ -831,6 +831,191 @@ func (p *ReorderFriendListResponse) String() string {
 	return fmt.Sprintf("ReorderFriendListResponse(%+v)", *p)
 }
 
+type SubmitAccountDeletionRequest struct {
+}
+
+func NewSubmitAccountDeletionRequest() *SubmitAccountDeletionRequest {
+	return &SubmitAccountDeletionRequest{}
+}
+
+func (p *SubmitAccountDeletionRequest) InitDefault() {
+}
+
+func (p *SubmitAccountDeletionRequest) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("SubmitAccountDeletionRequest(%+v)", *p)
+}
+
+type SubmitAccountDeletionResponse struct {
+	ID     int64  `thrift:"id,1,required" form:"id,required" json:"id,required" query:"id,required"`
+	Status string `thrift:"status,2,required" form:"status,required" json:"status,required" query:"status,required"`
+	// Unix 毫秒
+	CooldownEndsAt int64 `thrift:"cooldown_ends_at,3,required" form:"cooldown_ends_at,required" json:"cooldown_ends_at,required" query:"cooldown_ends_at,required"`
+}
+
+func NewSubmitAccountDeletionResponse() *SubmitAccountDeletionResponse {
+	return &SubmitAccountDeletionResponse{}
+}
+
+func (p *SubmitAccountDeletionResponse) InitDefault() {
+}
+
+func (p *SubmitAccountDeletionResponse) GetID() (v int64) {
+	return p.ID
+}
+
+func (p *SubmitAccountDeletionResponse) GetStatus() (v string) {
+	return p.Status
+}
+
+func (p *SubmitAccountDeletionResponse) GetCooldownEndsAt() (v int64) {
+	return p.CooldownEndsAt
+}
+
+func (p *SubmitAccountDeletionResponse) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("SubmitAccountDeletionResponse(%+v)", *p)
+}
+
+type ListAccountDeletionRequestsRequest struct {
+	Secret   string  `thrift:"secret,1,required" header:"X-Admin-Secret,required" json:"secret,required"`
+	PageNum  *int64  `thrift:"page_num,2,optional" json:"page_num,omitempty" query:"page_num"`
+	PageSize *int64  `thrift:"page_size,3,optional" json:"page_size,omitempty" query:"page_size"`
+	Status   *string `thrift:"status,4,optional" json:"status,omitempty" query:"status"`
+}
+
+func NewListAccountDeletionRequestsRequest() *ListAccountDeletionRequestsRequest {
+	return &ListAccountDeletionRequestsRequest{}
+}
+
+func (p *ListAccountDeletionRequestsRequest) InitDefault() {
+}
+
+func (p *ListAccountDeletionRequestsRequest) GetSecret() (v string) {
+	return p.Secret
+}
+
+var ListAccountDeletionRequestsRequest_PageNum_DEFAULT int64
+
+func (p *ListAccountDeletionRequestsRequest) GetPageNum() (v int64) {
+	if !p.IsSetPageNum() {
+		return ListAccountDeletionRequestsRequest_PageNum_DEFAULT
+	}
+	return *p.PageNum
+}
+
+var ListAccountDeletionRequestsRequest_PageSize_DEFAULT int64
+
+func (p *ListAccountDeletionRequestsRequest) GetPageSize() (v int64) {
+	if !p.IsSetPageSize() {
+		return ListAccountDeletionRequestsRequest_PageSize_DEFAULT
+	}
+	return *p.PageSize
+}
+
+var ListAccountDeletionRequestsRequest_Status_DEFAULT string
+
+func (p *ListAccountDeletionRequestsRequest) GetStatus() (v string) {
+	if !p.IsSetStatus() {
+		return ListAccountDeletionRequestsRequest_Status_DEFAULT
+	}
+	return *p.Status
+}
+
+func (p *ListAccountDeletionRequestsRequest) IsSetPageNum() bool {
+	return p.PageNum != nil
+}
+
+func (p *ListAccountDeletionRequestsRequest) IsSetPageSize() bool {
+	return p.PageSize != nil
+}
+
+func (p *ListAccountDeletionRequestsRequest) IsSetStatus() bool {
+	return p.Status != nil
+}
+
+func (p *ListAccountDeletionRequestsRequest) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("ListAccountDeletionRequestsRequest(%+v)", *p)
+}
+
+type ListAccountDeletionRequestsResponse struct {
+	Items []*model.AccountDeletionRecord `thrift:"items,1,required,list<model.AccountDeletionRecord>" form:"items,required" json:"items,required" query:"items,required"`
+	Total int64                          `thrift:"total,2,required" form:"total,required" json:"total,required" query:"total,required"`
+}
+
+func NewListAccountDeletionRequestsResponse() *ListAccountDeletionRequestsResponse {
+	return &ListAccountDeletionRequestsResponse{}
+}
+
+func (p *ListAccountDeletionRequestsResponse) InitDefault() {
+}
+
+func (p *ListAccountDeletionRequestsResponse) GetItems() (v []*model.AccountDeletionRecord) {
+	return p.Items
+}
+
+func (p *ListAccountDeletionRequestsResponse) GetTotal() (v int64) {
+	return p.Total
+}
+
+func (p *ListAccountDeletionRequestsResponse) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("ListAccountDeletionRequestsResponse(%+v)", *p)
+}
+
+type CompleteAccountDeletionRequest struct {
+	Secret string `thrift:"secret,1,required" header:"X-Admin-Secret,required" json:"secret,required"`
+	ID     int64  `thrift:"id,2,required" json:"id,required" path:"id,required"`
+}
+
+func NewCompleteAccountDeletionRequest() *CompleteAccountDeletionRequest {
+	return &CompleteAccountDeletionRequest{}
+}
+
+func (p *CompleteAccountDeletionRequest) InitDefault() {
+}
+
+func (p *CompleteAccountDeletionRequest) GetSecret() (v string) {
+	return p.Secret
+}
+
+func (p *CompleteAccountDeletionRequest) GetID() (v int64) {
+	return p.ID
+}
+
+func (p *CompleteAccountDeletionRequest) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("CompleteAccountDeletionRequest(%+v)", *p)
+}
+
+type CompleteAccountDeletionResponse struct {
+}
+
+func NewCompleteAccountDeletionResponse() *CompleteAccountDeletionResponse {
+	return &CompleteAccountDeletionResponse{}
+}
+
+func (p *CompleteAccountDeletionResponse) InitDefault() {
+}
+
+func (p *CompleteAccountDeletionResponse) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("CompleteAccountDeletionResponse(%+v)", *p)
+}
+
 // # ----------------------------------------------------------------------------
 // # course 课表
 // # ----------------------------------------------------------------------------
@@ -5521,6 +5706,12 @@ type ClassRoomService interface {
 }
 
 type UserService interface {
+	// 提交或重置当前用户的注销申请
+	SubmitAccountDeletion(ctx context.Context, request *SubmitAccountDeletionRequest) (r *SubmitAccountDeletionResponse, err error)
+	// 分页查看注销申请（管理员）
+	ListAccountDeletionRequests(ctx context.Context, request *ListAccountDeletionRequestsRequest) (r *ListAccountDeletionRequestsResponse, err error)
+	// 冷静期结束后标记完成（管理员）
+	CompleteAccountDeletion(ctx context.Context, request *CompleteAccountDeletionRequest) (r *CompleteAccountDeletionResponse, err error)
 	// 后端自动登录（含验证码识别），该接口默认不提供给客户端，仅供测试
 	GetLoginData(ctx context.Context, request *GetLoginDataRequest) (r *GetLoginDataResponse, err error)
 	// 后端自动登录（研究生，无需验证码），该接口默认不提供给客户端，仅供测试
