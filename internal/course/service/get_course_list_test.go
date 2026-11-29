@@ -644,6 +644,7 @@ func TestPutExamToDatabase(t *testing.T) {
 		rawCourses     []*jwch.Course
 		oldCourse      *dbmodel.UserCourse
 		queryError     error
+		enqueueFull    bool
 		expectError    bool
 		expectUpdate   bool
 		expectEnqueue  int
@@ -684,6 +685,20 @@ func TestPutExamToDatabase(t *testing.T) {
 			expectUpdate:  true,
 			expectEnqueue: 2,
 		},
+		{
+			name: "queue full drops exam notification without failing snapshot update",
+			rawCourses: []*jwch.Course{
+				{Name: "数据结构", Teacher: "张老师", Credits: "4.0", RawExamTime: "新时间"},
+			},
+			oldCourse: &dbmodel.UserCourse{
+				Id:             1,
+				ExamInfo:       &oldExamInfo,
+				ExamInfoSHA256: &oldExamInfoSHA256,
+			},
+			enqueueFull:   true,
+			expectUpdate:  true,
+			expectEnqueue: 2,
+		},
 	}
 
 	for _, tc := range testCases {
@@ -708,9 +723,14 @@ func TestPutExamToDatabase(t *testing.T) {
 					updatedCourse = course
 					return course, nil
 				}).Build()
+			mockey.Mock(umeng.PushByType).Return().Build()
 			enqueueCount := 0
-			mockey.Mock(umeng.EnqueueAsync).To(func(_ func() error) bool {
+			mockey.Mock(umeng.EnqueueAsync).To(func(fn func() error) bool {
 				enqueueCount++
+				if tc.enqueueFull {
+					return false
+				}
+				assert.NoError(t, fn())
 				return true
 			}).Build()
 

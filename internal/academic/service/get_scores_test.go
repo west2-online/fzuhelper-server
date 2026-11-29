@@ -611,6 +611,46 @@ func TestAcademicService_checkScoreChange(t *testing.T) {
 			So(err, ShouldNotBeNil)
 			So(err.Error(), ShouldContainSubstring, "update failed")
 		})
+
+		Convey("should continue when umeng async queue is full", func() {
+			testScores := []*jwch.Mark{
+				{
+					Name:         "数据结构",
+					Score:        "95",
+					Credits:      "4.0",
+					GPA:          "4.0",
+					Semester:     "2024-1",
+					Teacher:      "张老师",
+					ElectiveType: "必修",
+				},
+			}
+
+			getSha256Patch := mockey.Mock((*academicDB.DBAcademic).GetScoreSha256ByStuId).Return("old_sha256", nil).Build()
+			defer getSha256Patch.UnPatch()
+
+			getScorePatch := mockey.Mock((*academicDB.DBAcademic).GetScoreByStuId).Return(&dbModel.Score{
+				StuID:            "222200311",
+				ScoresInfo:       `[{"name":"数据结构","score":"90","credits":"4.0","gpa":"3.9","semester":"2024-1","teacher":"张老师","electiveType":"必修"}]`,
+				ScoresInfoSHA256: "old_sha256",
+			}, nil).Build()
+			defer getScorePatch.UnPatch()
+
+			getCourseByHashPatch := mockey.Mock((*academicDB.DBAcademic).GetCourseByHash).Return(nil, nil).Build()
+			defer getCourseByHashPatch.UnPatch()
+
+			createCoursePatch := mockey.Mock((*academicDB.DBAcademic).CreateCourseOffering).Return(&dbModel.CourseOffering{}, nil).Build()
+			defer createCoursePatch.UnPatch()
+
+			updateScorePatch := mockey.Mock((*academicDB.DBAcademic).UpdateUserScores).Return(nil).Build()
+			defer updateScorePatch.UnPatch()
+
+			enqueuePatch := mockey.Mock(umeng.EnqueueAsync).Return(false).Build()
+			defer enqueuePatch.UnPatch()
+
+			service := NewAcademicService(context.Background(), &base.ClientSet{DBClient: &db.Database{}}, &taskqueue.BaseTaskQueue{})
+			err := service.checkScoreChange("222200311", testScores)
+			So(err, ShouldBeNil)
+		})
 	})
 }
 
