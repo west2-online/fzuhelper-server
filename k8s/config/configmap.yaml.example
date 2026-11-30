@@ -196,6 +196,7 @@ data:
       AccessTokenKey: ""
 
     vendors:
+      channel_activity: ""
       xiaomi_notice:
         score:
           channel_id: ""
@@ -206,9 +207,20 @@ data:
         teaching:
           channel_id: ""
           template_id: ""
+      vivo:
+        template_id: ""
+      oppo:
+        channel_id: ""
+        category: ""
+        notify_level: ""
+        private_msg_template:
+          private_msg_template_id: ""
       huawei:
         channel_importance: ""
         channel_category: ""
       harmony:
         channel_category: ""
+      local_properties:
+        channel_id: ""
+        channel_name: ""
 ---
