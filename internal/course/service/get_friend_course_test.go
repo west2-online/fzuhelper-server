@@ -18,7 +18,6 @@ package service
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/bytedance/mockey"
@@ -29,6 +28,7 @@ import (
 	"github.com/west2-online/fzuhelper-server/kitex_gen/course"
 	kitexModel "github.com/west2-online/fzuhelper-server/kitex_gen/model"
 	"github.com/west2-online/fzuhelper-server/kitex_gen/user"
+	"github.com/west2-online/fzuhelper-server/kitex_gen/user/userservice"
 	"github.com/west2-online/fzuhelper-server/pkg/base"
 	customContext "github.com/west2-online/fzuhelper-server/pkg/base/context"
 	"github.com/west2-online/fzuhelper-server/pkg/cache"
@@ -44,54 +44,13 @@ import (
 // mockUserClient implements userservice.Client for tests.
 // 仅实现 VerifyFriend，其他方法在表驱动用例中不会被调用。
 type mockUserClient struct {
+	userservice.Client
 	verifyResp *user.VerifyFriendResponse
 	verifyErr  error
 }
 
 func (m *mockUserClient) VerifyFriend(ctx context.Context, req *user.VerifyFriendRequest, opts ...callopt.Option) (*user.VerifyFriendResponse, error) {
 	return m.verifyResp, m.verifyErr
-}
-
-// unused client methods
-func (m *mockUserClient) GetLoginData(context.Context, *user.GetLoginDataRequest, ...callopt.Option) (*user.GetLoginDataResponse, error) {
-	return nil, errors.New("not implemented")
-}
-
-func (m *mockUserClient) GetUserInfo(context.Context, *user.GetUserInfoRequest, ...callopt.Option) (*user.GetUserInfoResponse, error) {
-	return nil, errors.New("not implemented")
-}
-
-//nolint:lll
-func (m *mockUserClient) GetGetLoginDataForYJSY(context.Context, *user.GetLoginDataForYJSYRequest, ...callopt.Option) (*user.GetLoginDataForYJSYResponse, error) {
-	return nil, errors.New("not implemented")
-}
-
-func (m *mockUserClient) GetInvitationCode(context.Context, *user.GetInvitationCodeRequest, ...callopt.Option) (*user.GetInvitationCodeResponse, error) {
-	return nil, errors.New("not implemented")
-}
-
-func (m *mockUserClient) BindInvitation(context.Context, *user.BindInvitationRequest, ...callopt.Option) (*user.BindInvitationResponse, error) {
-	return nil, errors.New("not implemented")
-}
-
-func (m *mockUserClient) GetFriendList(context.Context, *user.GetFriendListRequest, ...callopt.Option) (*user.GetFriendListResponse, error) {
-	return nil, errors.New("not implemented")
-}
-
-func (m *mockUserClient) DeleteFriend(context.Context, *user.DeleteFriendRequest, ...callopt.Option) (*user.DeleteFriendResponse, error) {
-	return nil, errors.New("not implemented")
-}
-
-func (m *mockUserClient) CancelInvite(context.Context, *user.CancelInviteRequest, ...callopt.Option) (*user.CancelInviteResponse, error) {
-	return nil, errors.New("not implemented")
-}
-
-func (m *mockUserClient) GetFriendMaxNum(context.Context, *user.GetFriendMaxNumRequest, ...callopt.Option) (*user.GetFriendMaxNumResponse, error) {
-	return nil, errors.New("not implemented")
-}
-
-func (m *mockUserClient) ReorderFriendList(context.Context, *user.ReorderFriendListRequest, ...callopt.Option) (*user.ReorderFriendListResponse, error) {
-	return nil, errors.New("not implemented")
 }
 
 func TestGetFriendCourse(t *testing.T) {

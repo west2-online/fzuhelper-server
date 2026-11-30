@@ -14,7 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-package api
+package api_test
 
 import (
 	"context"
@@ -23,17 +23,22 @@ import (
 	"testing"
 
 	"github.com/bytedance/mockey"
+	"github.com/cloudwego/hertz/pkg/app/server"
 	"github.com/cloudwego/hertz/pkg/common/config"
 	"github.com/cloudwego/hertz/pkg/common/ut"
 	"github.com/cloudwego/hertz/pkg/protocol/consts"
 	"github.com/cloudwego/hertz/pkg/route"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
+	userapi "github.com/west2-online/fzuhelper-server/api/handler/api"
 	"github.com/west2-online/fzuhelper-server/api/mw"
+	apirouter "github.com/west2-online/fzuhelper-server/api/router/api"
 	"github.com/west2-online/fzuhelper-server/api/rpc"
 	"github.com/west2-online/fzuhelper-server/kitex_gen/model"
 	"github.com/west2-online/fzuhelper-server/kitex_gen/user"
 	metainfocontext "github.com/west2-online/fzuhelper-server/pkg/base/context"
+	"github.com/west2-online/fzuhelper-server/pkg/constants"
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
 	"github.com/west2-online/fzuhelper-server/pkg/utils"
 	"github.com/west2-online/jwch"
@@ -72,7 +77,7 @@ func TestGetLoginData(t *testing.T) {
 	}
 
 	router := route.NewEngine(&config.Options{})
-	router.GET("/api/v1/user/login", GetLoginData)
+	router.GET("/api/v1/user/login", userapi.GetLoginData)
 
 	defer mockey.UnPatchAll()
 	for _, tc := range testCases {
@@ -147,7 +152,7 @@ func TestRefreshToken(t *testing.T) {
 	}
 
 	router := route.NewEngine(&config.Options{})
-	router.POST("/api/v1/login/refreshToken", RefreshToken)
+	router.POST("/api/v1/login/refreshToken", userapi.RefreshToken)
 
 	defer mockey.UnPatchAll()
 	for _, tc := range testCases {
@@ -174,8 +179,10 @@ func TestGetToken(t *testing.T) {
 		name           string
 		url            string
 		isGraduate     bool
+		profileID      string
 		mockCheckError error
 		mockTokenError error
+		cancelError    error
 		expectContains string
 	}
 
@@ -187,9 +194,17 @@ func TestGetToken(t *testing.T) {
 		},
 		{
 			name:           "success - graduate (yjsy)",
+			profileID:      "052106112",
 			url:            "/api/v1/login/access-token",
 			isGraduate:     true,
 			expectContains: `"code":"10000","message":"ok"`,
+		},
+		{
+			name:           "graduate session belongs to another student",
+			url:            "/api/v1/login/access-token",
+			isGraduate:     true,
+			profileID:      "different",
+			expectContains: `"code":"30002"`,
 		},
 		{
 			name:           "jwch check session failed",
@@ -210,14 +225,29 @@ func TestGetToken(t *testing.T) {
 			mockTokenError: errno.InternalServiceError,
 			expectContains: `"code":"50001","message":"内部服务错误"`,
 		},
+		{
+			name:           "cancellation unavailable",
+			url:            "/api/v1/login/access-token",
+			cancelError:    errno.InternalServiceError,
+			expectContains: `"code":"50001","message":"登录暂未完成，请重试"`,
+		},
 	}
 
 	router := route.NewEngine(&config.Options{})
-	router.POST("/api/v1/login/access-token", GetToken)
+	router.GET("/api/v1/login/access-token", userapi.GetToken)
 
 	defer mockey.UnPatchAll()
 	for _, tc := range testCases {
 		mockey.PatchConvey(tc.name, t, func() {
+			cancelCalls := 0
+			mockey.Mock(rpc.CancelAccountDeletionOnLoginRPC).To(func(ctx context.Context, req *user.CancelAccountDeletionOnLoginRequest) error {
+				loginData, err := metainfocontext.GetLoginData(ctx)
+				require.NoError(t, err)
+				assert.Equal(t, "202412615623052106112", loginData.Id)
+				assert.Equal(t, "test_cookies", loginData.Cookies)
+				cancelCalls++
+				return tc.cancelError
+			}).Build()
 			mockey.Mock(utils.IsGraduate).To(func(identifier string) bool {
 				return tc.isGraduate
 			}).Build()
@@ -226,13 +256,13 @@ func TestGetToken(t *testing.T) {
 				return tc.mockCheckError
 			}).Build()
 
-			mockey.Mock((*yjsy.Student).CheckSession).To(func(s *yjsy.Student) error {
-				return tc.mockCheckError
+			mockey.Mock((*yjsy.Student).GetStudentInfo).To(func(s *yjsy.Student) (*yjsy.StudentDetail, error) {
+				return &yjsy.StudentDetail{StuID: tc.profileID}, tc.mockCheckError
 			}).Build()
 
 			mockey.Mock(mw.CreateAllToken).To(func(stuID string) (string, string, error) {
 				assert.Equal(t, "052106112", stuID)
-				return "", "", tc.mockTokenError
+				return "test-access", "test-refresh", tc.mockTokenError
 			}).Build()
 
 			mockey.Mock(utils.ParseCookies).To(func(cookiesStr string) []*http.Cookie {
@@ -245,11 +275,15 @@ func TestGetToken(t *testing.T) {
 				return "052106112"
 			}).Build()
 
-			res := ut.PerformRequest(router, consts.MethodPost, tc.url, nil,
+			res := ut.PerformRequest(router, consts.MethodGet, tc.url, nil,
 				ut.Header{Key: "id", Value: "202412615623052106112"},
 				ut.Header{Key: "cookies", Value: "test_cookies"})
 			assert.Equal(t, consts.StatusOK, res.Result().StatusCode())
 			assert.Contains(t, string(res.Result().Body()), tc.expectContains)
+			assert.Equal(t, tc.mockCheckError == nil && tc.mockTokenError == nil && (!tc.isGraduate || tc.profileID == "052106112"), cancelCalls == 1)
+			success := cancelCalls == 1 && tc.cancelError == nil
+			assert.Equal(t, success, len(res.Result().Header.Peek("Access-Token")) > 0)
+			assert.Equal(t, success, len(res.Result().Header.Peek("Refresh-Token")) > 0)
 		})
 	}
 }
@@ -270,7 +304,7 @@ func TestTestAuth(t *testing.T) {
 	}
 
 	router := route.NewEngine(&config.Options{})
-	router.GET("/api/v1/login/ping", TestAuth)
+	router.GET("/api/v1/login/ping", userapi.TestAuth)
 
 	defer mockey.UnPatchAll()
 	for _, tc := range testCases {
@@ -307,7 +341,7 @@ func TestGetUserInfo(t *testing.T) {
 	}
 
 	router := route.NewEngine(&config.Options{})
-	router.GET("/api/v1/jwch/user/info", GetUserInfo)
+	router.GET("/api/v1/jwch/user/info", userapi.GetUserInfo)
 
 	defer mockey.UnPatchAll()
 	for _, tc := range testCases {
@@ -355,7 +389,7 @@ func TestGetGetLoginDataForYJSY(t *testing.T) {
 	}
 
 	router := route.NewEngine(&config.Options{})
-	router.GET("/api/v1/internal/yjsy/user/login", GetGetLoginDataForYJSY)
+	router.GET("/api/v1/internal/yjsy/user/login", userapi.GetGetLoginDataForYJSY)
 
 	defer mockey.UnPatchAll()
 	for _, tc := range testCases {
@@ -406,7 +440,7 @@ func TestGetInvitationCode(t *testing.T) {
 	}
 
 	router := route.NewEngine(&config.Options{})
-	router.GET("/api/v1/user/invite", GetInvitationCode)
+	router.GET("/api/v1/user/invite", userapi.GetInvitationCode)
 
 	defer mockey.UnPatchAll()
 	for _, tc := range testCases {
@@ -450,7 +484,7 @@ func TestBindInvitation(t *testing.T) {
 	}
 
 	router := route.NewEngine(&config.Options{})
-	router.GET("/api/v1/user/friend/bind", BindInvitation)
+	router.GET("/api/v1/user/friend/bind", userapi.BindInvitation)
 
 	defer mockey.UnPatchAll()
 	for _, tc := range testCases {
@@ -500,7 +534,7 @@ func TestGetFriendList(t *testing.T) {
 	}
 
 	router := route.NewEngine(&config.Options{})
-	router.GET("/api/v1/user/friend/info", GetFriendList)
+	router.GET("/api/v1/user/friend/info", userapi.GetFriendList)
 
 	defer mockey.UnPatchAll()
 	for _, tc := range testCases {
@@ -544,7 +578,7 @@ func TestDeleteFriend(t *testing.T) {
 	}
 
 	router := route.NewEngine(&config.Options{})
-	router.POST("/api/v1/user/friend/delete", DeleteFriend)
+	router.POST("/api/v1/user/friend/delete", userapi.DeleteFriend)
 
 	defer mockey.UnPatchAll()
 	for _, tc := range testCases {
@@ -583,7 +617,7 @@ func TestCancelInvite(t *testing.T) {
 	}
 
 	router := route.NewEngine(&config.Options{})
-	router.POST("/api/v1/user/friend/invite/cancel", CancelInvite)
+	router.POST("/api/v1/user/friend/invite/cancel", userapi.CancelInvite)
 
 	defer mockey.UnPatchAll()
 	for _, tc := range testCases {
@@ -626,7 +660,7 @@ func TestGetFriendMaxNum(t *testing.T) {
 	}
 
 	router := route.NewEngine(&config.Options{})
-	router.GET("/api/v1/user/friend/max-num", GetFriendMaxNum)
+	router.GET("/api/v1/user/friend/max-num", userapi.GetFriendMaxNum)
 
 	defer mockey.UnPatchAll()
 	for _, tc := range testCases {
@@ -678,7 +712,7 @@ func TestReorderFriendList(t *testing.T) {
 	}
 
 	router := route.NewEngine(&config.Options{})
-	router.POST("/api/v1/user/friend/reorder", ReorderFriendList)
+	router.POST("/api/v1/user/friend/reorder", userapi.ReorderFriendList)
 
 	defer mockey.UnPatchAll()
 	for _, tc := range testCases {
@@ -704,6 +738,155 @@ func TestReorderFriendList(t *testing.T) {
 			})
 			assert.Equal(t, consts.StatusOK, res.Result().StatusCode())
 			assert.Contains(t, string(res.Result().Body()), tc.expectContains)
+		})
+	}
+}
+
+func TestAccountDeletionRoutes(t *testing.T) {
+	gateway := server.New()
+	apirouter.Register(gateway)
+	const submit = "/api/v1/user/account-deletion-requests"
+	const admin = "/api/v1/admin/account-deletion-requests"
+
+	type testCase struct {
+		name           string
+		method         string
+		url            string
+		headers        []ut.Header
+		expectExact    string
+		expectContains string
+		expectRPCCalls int
+	}
+
+	submitCases := []testCase{
+		{
+			name:           "missing auth token",
+			method:         consts.MethodPost,
+			url:            submit,
+			expectContains: `"code":"30002"`,
+		},
+		{
+			name:   "mismatched id header rejected by GetHeaderParams",
+			method: consts.MethodPost,
+			url:    submit,
+			headers: []ut.Header{
+				{Key: "Authorization", Value: "access"},
+				{Key: "Id", Value: "202412615623052106112"},
+				{Key: "Cookies", Value: "test_cookies"},
+			},
+			expectContains: `"code":"30002"`,
+		},
+		{
+			name:   "valid auth and login headers succeed",
+			method: consts.MethodPost,
+			url:    submit,
+			headers: []ut.Header{
+				{Key: "Authorization", Value: "access"},
+				{Key: "Id", Value: "202412615623102300217"},
+				{Key: "Cookies", Value: "test_cookies"},
+			},
+			expectExact:    `{"code":"10000","message":"Success","data":{"id":7,"status":"pending","cooldown_ends_at":12345}}`,
+			expectRPCCalls: 1,
+		},
+	}
+
+	defer mockey.UnPatchAll()
+	for _, tc := range submitCases {
+		mockey.PatchConvey(tc.name, t, func() {
+			mockey.Mock(mw.CheckToken).To(func(token string) (int64, string, error) {
+				if token == "access" {
+					return constants.TypeAccessToken, "102300217", nil
+				}
+				return constants.TypeRefreshToken, "102300217", nil
+			}).Build()
+			mockey.Mock(mw.CreateAllToken).Return("access", "refresh", nil).Build()
+			call := mockey.Mock(rpc.SubmitAccountDeletionRPC).To(func(
+				ctx context.Context, req *user.SubmitAccountDeletionRequest,
+			) (*model.AccountDeletionRecord, error) {
+				loginData, err := metainfocontext.GetLoginData(ctx)
+				require.NoError(t, err)
+				require.Equal(t, "102300217", metainfocontext.ExtractIDFromLoginData(loginData))
+				return &model.AccountDeletionRecord{Id: 7, Status: "pending", CooldownEndsAt: 12345}, nil
+			}).Build()
+
+			res := ut.PerformRequest(gateway.Engine, tc.method, tc.url, nil, tc.headers...)
+			if tc.expectExact != "" {
+				require.JSONEq(t, tc.expectExact, res.Body.String())
+			}
+			if tc.expectContains != "" {
+				require.Contains(t, res.Body.String(), tc.expectContains)
+			}
+			require.Equal(t, tc.expectRPCCalls, call.Times())
+		})
+	}
+
+	adminCases := []testCase{
+		{
+			name:           "list missing secret",
+			method:         consts.MethodGet,
+			url:            admin,
+			expectContains: `"code":"20001"`,
+		},
+		{
+			name:           "list invalid admin secret",
+			method:         consts.MethodGet,
+			url:            admin + "?secret=wrong",
+			expectContains: `"code":"30002"`,
+		},
+		{
+			name:        "list success",
+			method:      consts.MethodGet,
+			url:         admin + "?secret=admin&status=completed&page_num=2&page_size=10",
+			expectExact: `{"code":"10000","message":"ok","data":{"items":[],"total":0}}`,
+		},
+		{
+			name:           "complete missing secret",
+			method:         consts.MethodPost,
+			url:            admin + "/7/complete",
+			expectContains: `"code":"20001"`,
+		},
+		{
+			name:           "complete invalid admin secret",
+			method:         consts.MethodPost,
+			url:            admin + "/7/complete?secret=wrong",
+			expectContains: `"code":"30002"`,
+		},
+		{
+			name:           "complete uses path id over query id",
+			method:         consts.MethodPost,
+			url:            admin + "/7/complete?secret=admin&id=42",
+			expectContains: `"code":"10000"`,
+		},
+	}
+
+	for _, tc := range adminCases {
+		mockey.PatchConvey(tc.name, t, func() {
+			mockey.Mock(rpc.ListAccountDeletionRequestsRPC).To(func(
+				_ context.Context, r *user.ListAccountDeletionRequestsRequest,
+			) (*user.ListAccountDeletionRequestsResponse, error) {
+				if r.Secret != "admin" {
+					return nil, errno.AuthInvalid
+				}
+				require.Equal(t, "completed", r.GetStatus())
+				require.EqualValues(t, 2, r.GetPageNum())
+				require.EqualValues(t, 10, r.GetPageSize())
+				return &user.ListAccountDeletionRequestsResponse{}, nil
+			}).Build()
+			mockey.Mock(rpc.CompleteAccountDeletionRPC).To(func(_ context.Context, r *user.CompleteAccountDeletionRequest) error {
+				require.EqualValues(t, 7, r.Id)
+				if r.Secret != "admin" {
+					return errno.AuthInvalid
+				}
+				return nil
+			}).Build()
+
+			res := ut.PerformRequest(gateway.Engine, tc.method, tc.url, nil, tc.headers...)
+			if tc.expectExact != "" {
+				require.JSONEq(t, tc.expectExact, res.Body.String())
+			}
+			if tc.expectContains != "" {
+				require.Contains(t, res.Body.String(), tc.expectContains)
+			}
 		})
 	}
 }

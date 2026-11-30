@@ -262,3 +262,66 @@ func (s *UserServiceImpl) ReorderFriendList(ctx context.Context, request *user.R
 	resp.Base = base.BuildSuccessResp()
 	return resp, nil
 }
+
+// SubmitAccountDeletion implements the UserServiceImpl interface.
+func (s *UserServiceImpl) SubmitAccountDeletion(ctx context.Context, request *user.SubmitAccountDeletionRequest) (
+	resp *user.SubmitAccountDeletionResponse, err error,
+) {
+	resp = new(user.SubmitAccountDeletionResponse)
+	l := service.NewUserService(ctx, "", nil, s.ClientSet, s.taskQueue)
+	record, err := l.SubmitAccountDeletion()
+	if err != nil {
+		resp.Base = base.BuildRespAndLog(err)
+		return resp, nil
+	}
+	resp.Base = base.BuildSuccessResp()
+	resp.Record = pack.BuildAccountDeletionRecord(record)
+	return resp, nil
+}
+
+// CancelAccountDeletionOnLogin implements the UserServiceImpl interface.
+func (s *UserServiceImpl) CancelAccountDeletionOnLogin(ctx context.Context, request *user.CancelAccountDeletionOnLoginRequest) (
+	resp *user.AccountDeletionActionResponse, err error,
+) {
+	resp = new(user.AccountDeletionActionResponse)
+	l := service.NewUserService(ctx, "", nil, s.ClientSet, s.taskQueue)
+	err = l.CancelAccountDeletionOnLogin()
+	if err != nil {
+		resp.Base = base.BuildRespAndLog(err)
+		return resp, nil
+	}
+	resp.Base = base.BuildSuccessResp()
+	return resp, nil
+}
+
+// CompleteAccountDeletion implements the UserServiceImpl interface.
+func (s *UserServiceImpl) CompleteAccountDeletion(ctx context.Context, request *user.CompleteAccountDeletionRequest) (
+	resp *user.AccountDeletionActionResponse, err error,
+) {
+	resp = new(user.AccountDeletionActionResponse)
+	l := service.NewUserService(ctx, "", nil, s.ClientSet, s.taskQueue)
+	err = l.CompleteAccountDeletion(request.Secret, request.Id)
+	if err != nil {
+		resp.Base = base.BuildRespAndLog(err)
+		return resp, nil
+	}
+	resp.Base = base.BuildSuccessResp()
+	return resp, nil
+}
+
+// ListAccountDeletionRequests implements the UserServiceImpl interface.
+func (s *UserServiceImpl) ListAccountDeletionRequests(ctx context.Context, request *user.ListAccountDeletionRequestsRequest) (
+	resp *user.ListAccountDeletionRequestsResponse, err error,
+) {
+	resp = new(user.ListAccountDeletionRequestsResponse)
+	l := service.NewUserService(ctx, "", nil, s.ClientSet, s.taskQueue)
+	records, total, err := l.ListAccountDeletionRequests(request.Secret, request.GetStatus(), request.GetPageNum(), request.GetPageSize())
+	if err != nil {
+		resp.Base = base.BuildRespAndLog(err)
+		return resp, nil
+	}
+	resp.Base = base.BuildSuccessResp()
+	resp.Items = pack.BuildAccountDeletionRecords(records)
+	resp.Total = total
+	return resp, nil
+}

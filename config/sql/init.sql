@@ -252,3 +252,18 @@ CREATE TABLE `fzu-helper`.`user_custom_courses` (
     INDEX `idx_stu_term` (`stu_id`, `term`),
     INDEX `idx_stu_id` (`stu_id`, `id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户自定义课程表';
+
+CREATE TABLE IF NOT EXISTS `fzu-helper`.`account_deletion_request` (
+    `id`                 bigint       NOT NULL AUTO_INCREMENT,
+    `stu_id`             varchar(16)  NOT NULL COMMENT '学号',
+    `status`             enum('pending','cancelled','completed') NOT NULL DEFAULT 'pending',
+    `first_submitted_at` datetime(3)  NOT NULL COMMENT '首次提交时间',
+    `last_submitted_at`  datetime(3)  NOT NULL COMMENT '最近提交时间',
+    `cooldown_ends_at`   datetime(3)  GENERATED ALWAYS AS (`last_submitted_at` + INTERVAL 168 HOUR) STORED,
+    `resolved_at`        datetime(3)  NULL COMMENT '撤销或完成时间',
+    `pending_flag`       tinyint      GENERATED ALWAYS AS (IF(`status` = 'pending', 1, NULL)) VIRTUAL,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_pending_student` (`stu_id`, `pending_flag`),
+    INDEX `idx_submitted` (`last_submitted_at`, `id`),
+    INDEX `idx_status_submitted` (`status`, `last_submitted_at`, `id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='账号注销申请';
