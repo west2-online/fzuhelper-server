@@ -21,6 +21,7 @@ import (
 	"strings"
 
 	"github.com/bytedance/sonic"
+	"go.uber.org/zap"
 
 	loginmodel "github.com/west2-online/fzuhelper-server/kitex_gen/model"
 	"github.com/west2-online/fzuhelper-server/pkg/base"
@@ -177,11 +178,23 @@ func (s *AcademicService) handleScoreChange(stuID string, scores []*jwch.Mark) (
 					scores[i].Name, scores[i].Semester, scores[i].Teacher,
 					scores[i].ElectiveType, scores[i].Classroom,
 				}, "|"))
+				logger.WithCtx(s.ctx).Info("service.handleScoreChange: trigger score notification",
+					zap.String("stu_id", stuID),
+					zap.String("course", scores[i].Name),
+					zap.String("term", scores[i].Semester),
+					zap.String("teacher", scores[i].Teacher),
+					zap.String("old_score", oldScores[i].Score),
+					zap.String("new_score", scores[i].Score),
+					zap.String("tag", tag),
+				)
 				if ok := umeng.EnqueueAsync(func() error {
 					s.sendNotifications(scores[i].Name, tag)
 					return nil
 				}); !ok {
-					logger.WithCtx(s.ctx).Errorf("umeng async queue full, drop score notification, tag:%v", tag)
+					logger.WithCtx(s.ctx).Error("umeng async queue full, drop score notification",
+						zap.String("course", scores[i].Name),
+						zap.String("tag", tag),
+					)
 				}
 				// 写入课程信息，代表发送过通知
 				_, err = s.db.Academic.CreateCourseOffering(s.ctx, &model.CourseOffering{
@@ -202,11 +215,8 @@ func (s *AcademicService) handleScoreChange(stuID string, scores []*jwch.Mark) (
 }
 
 func (s *AcademicService) sendNotifications(courseName, tag string) {
-	// 这个函数由于放在 task queue 上跑，所以 logger 没有加 crx，防止把 trace 语义弄脏
 	title := "成绩更新啦"
 	text := courseName + "成绩已更新"
 	description := fmt.Sprintf("成绩更新%v", tag[:12])
 	umeng.PushByType(constants.UmengPushTypeScore, title, text, []string{courseName}, "", tag, description, constants.UmengGradeDeeplink)
-
-	logger.Infof("task queue: send notice to app, tag:%v", tag)
 }
