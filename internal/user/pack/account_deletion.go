@@ -21,15 +21,29 @@ import (
 	dbmodel "github.com/west2-online/fzuhelper-server/pkg/db/model"
 )
 
-func AccountDeletionRecord(r *dbmodel.AccountDeletionRequest) *model.AccountDeletionRecord {
+func BuildAccountDeletionRecord(r *dbmodel.AccountDeletionRequest) *model.AccountDeletionRecord {
+	if r == nil {
+		return nil
+	}
 	record := &model.AccountDeletionRecord{
-		Id: r.ID, StuId: r.StuID, Status: r.Status,
+		Id:               r.ID,
+		StuId:            r.StuID,
+		Status:           r.Status,
 		FirstSubmittedAt: r.FirstSubmittedAt.UnixMilli(),
 		LastSubmittedAt:  r.LastSubmittedAt.UnixMilli(),
 		CooldownEndsAt:   r.CooldownEndsAt.UnixMilli(),
 	}
 	if r.ResolvedAt != nil {
-		record.ResolvedAt = new(r.ResolvedAt.UnixMilli())
+		resolvedAt := r.ResolvedAt.UnixMilli()
+		record.ResolvedAt = &resolvedAt
 	}
 	return record
+}
+
+func BuildAccountDeletionRecords(records []dbmodel.AccountDeletionRequest) []*model.AccountDeletionRecord {
+	res := make([]*model.AccountDeletionRecord, 0, len(records))
+	for i := range records {
+		res = append(res, BuildAccountDeletionRecord(&records[i]))
+	}
+	return res
 }

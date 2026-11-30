@@ -59,11 +59,12 @@ const (
 )
 
 type AccountDeletionRequest struct {
-	ID               int64
-	StuID            string
-	Status           string
-	FirstSubmittedAt time.Time
-	LastSubmittedAt  time.Time
-	CooldownEndsAt   time.Time
-	ResolvedAt       *time.Time
+	ID               int64      `gorm:"column:id;primaryKey;autoIncrement"`
+	StuID            string     `gorm:"column:stu_id"`
+	Status           string     `gorm:"column:status;default:pending"`
+	FirstSubmittedAt time.Time  `gorm:"column:first_submitted_at"`
+	LastSubmittedAt  time.Time  `gorm:"column:last_submitted_at"`
+	CooldownEndsAt   time.Time  `gorm:"column:cooldown_ends_at;<-:false"`
+	ResolvedAt       *time.Time `gorm:"column:resolved_at"`
+	PendingFlag      *int8      `gorm:"column:pending_flag;<-:false"`
 }

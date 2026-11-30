@@ -152,10 +152,10 @@ struct SubmitAccountDeletionResponse {
 }
 
 struct ListAccountDeletionRequestsRequest {
-    1: required string secret (api.header="X-Admin-Secret")
-    2: optional i64 page_num (api.query="page_num")
-    3: optional i64 page_size (api.query="page_size")
-    4: optional string status (api.query="status")
+    1: required string secret
+    2: optional i64 page_num
+    3: optional i64 page_size
+    4: optional string status
 }
 
 struct ListAccountDeletionRequestsResponse {
@@ -164,7 +164,7 @@ struct ListAccountDeletionRequestsResponse {
 }
 
 struct CompleteAccountDeletionRequest {
-    1: required string secret (api.header="X-Admin-Secret")
+    1: required string secret
     2: required i64 id (api.path="id")
 }
 

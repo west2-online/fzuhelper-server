@@ -240,8 +240,11 @@ func TestGetToken(t *testing.T) {
 	for _, tc := range testCases {
 		mockey.PatchConvey(tc.name, t, func() {
 			cancelCalls := 0
-			mockey.Mock(rpc.CancelAccountDeletionOnLoginRPC).To(func(_ context.Context, stuID string) error {
-				assert.Equal(t, "052106112", stuID)
+			mockey.Mock(rpc.CancelAccountDeletionOnLoginRPC).To(func(ctx context.Context, req *user.CancelAccountDeletionOnLoginRequest) error {
+				loginData, err := metainfocontext.GetLoginData(ctx)
+				require.NoError(t, err)
+				assert.Equal(t, "202412615623052106112", loginData.Id)
+				assert.Equal(t, "test_cookies", loginData.Cookies)
 				cancelCalls++
 				return tc.cancelError
 			}).Build()
@@ -745,56 +748,145 @@ func TestAccountDeletionRoutes(t *testing.T) {
 	const submit = "/api/v1/user/account-deletion-requests"
 	const admin = "/api/v1/admin/account-deletion-requests"
 
-	mockey.PatchConvey("submission uses only the access token identity", t, func() {
-		mockey.Mock(mw.CheckToken).To(func(token string) (int64, string, error) {
-			if token == "access" {
-				return constants.TypeAccessToken, "102300217", nil
-			}
-			return constants.TypeRefreshToken, "102300217", nil
-		}).Build()
-		mockey.Mock(mw.CreateAllToken).Return("access", "refresh", nil).Build()
-		call := mockey.Mock(rpc.SubmitAccountDeletionRPC).To(func(_ context.Context, id string) (*model.AccountDeletionRecord, error) {
-			require.Equal(t, "102300217", id)
-			return &model.AccountDeletionRecord{Id: 7, Status: "pending", CooldownEndsAt: 12345}, nil
-		}).Build()
+	type testCase struct {
+		name           string
+		method         string
+		url            string
+		headers        []ut.Header
+		expectExact    string
+		expectContains string
+		expectRPCCalls int
+	}
 
-		res := ut.PerformRequest(gateway.Engine, "POST", submit, nil)
-		require.Contains(t, res.Body.String(), `"code":"30002"`)
-		body := `{"stu_id":"other"}`
-		res = ut.PerformRequest(gateway.Engine, "POST", submit+"?stu_id=other", &ut.Body{Body: strings.NewReader(body), Len: len(body)},
-			ut.Header{Key: "Authorization", Value: "access"}, ut.Header{Key: "Id", Value: "other"}, ut.Header{Key: "Content-Type", Value: "application/json"})
-		require.JSONEq(t, `{"code":"10000","message":"Success","data":{"id":7,"status":"pending","cooldown_ends_at":12345}}`, res.Body.String())
-		require.Equal(t, 1, call.Times())
-	})
-	mockey.PatchConvey("admin credentials come from the header and completion ID from the path", t, func() {
-		mockey.Mock(rpc.ListAccountDeletionRequestsRPC).To(func(
-			_ context.Context, r *user.ListAccountDeletionRequestsRequest,
-		) (*user.ListAccountDeletionRequestsResponse, error) {
-			if r.Secret != "admin" {
-				return nil, errno.AuthInvalid
+	submitCases := []testCase{
+		{
+			name:           "missing auth token",
+			method:         consts.MethodPost,
+			url:            submit,
+			expectContains: `"code":"30002"`,
+		},
+		{
+			name:   "mismatched id header rejected by GetHeaderParams",
+			method: consts.MethodPost,
+			url:    submit,
+			headers: []ut.Header{
+				{Key: "Authorization", Value: "access"},
+				{Key: "Id", Value: "202412615623052106112"},
+				{Key: "Cookies", Value: "test_cookies"},
+			},
+			expectContains: `"code":"30002"`,
+		},
+		{
+			name:   "valid auth and login headers succeed",
+			method: consts.MethodPost,
+			url:    submit,
+			headers: []ut.Header{
+				{Key: "Authorization", Value: "access"},
+				{Key: "Id", Value: "202412615623102300217"},
+				{Key: "Cookies", Value: "test_cookies"},
+			},
+			expectExact:    `{"code":"10000","message":"Success","data":{"id":7,"status":"pending","cooldown_ends_at":12345}}`,
+			expectRPCCalls: 1,
+		},
+	}
+
+	defer mockey.UnPatchAll()
+	for _, tc := range submitCases {
+		mockey.PatchConvey(tc.name, t, func() {
+			mockey.Mock(mw.CheckToken).To(func(token string) (int64, string, error) {
+				if token == "access" {
+					return constants.TypeAccessToken, "102300217", nil
+				}
+				return constants.TypeRefreshToken, "102300217", nil
+			}).Build()
+			mockey.Mock(mw.CreateAllToken).Return("access", "refresh", nil).Build()
+			call := mockey.Mock(rpc.SubmitAccountDeletionRPC).To(func(
+				ctx context.Context, req *user.SubmitAccountDeletionRequest,
+			) (*model.AccountDeletionRecord, error) {
+				loginData, err := metainfocontext.GetLoginData(ctx)
+				require.NoError(t, err)
+				require.Equal(t, "102300217", metainfocontext.ExtractIDFromLoginData(loginData))
+				return &model.AccountDeletionRecord{Id: 7, Status: "pending", CooldownEndsAt: 12345}, nil
+			}).Build()
+
+			res := ut.PerformRequest(gateway.Engine, tc.method, tc.url, nil, tc.headers...)
+			if tc.expectExact != "" {
+				require.JSONEq(t, tc.expectExact, res.Body.String())
 			}
-			require.Equal(t, "completed", r.GetStatus())
-			require.EqualValues(t, 2, r.GetPageNum())
-			require.EqualValues(t, 10, r.GetPageSize())
-			return &user.ListAccountDeletionRequestsResponse{}, nil
-		}).Build()
-		mockey.Mock(rpc.CompleteAccountDeletionRPC).To(func(_ context.Context, r *user.CompleteAccountDeletionRequest) error {
-			require.EqualValues(t, 7, r.Id)
-			if r.Secret != "admin" {
-				return errno.AuthInvalid
+			if tc.expectContains != "" {
+				require.Contains(t, res.Body.String(), tc.expectContains)
 			}
-			return nil
-		}).Build()
-		header := ut.Header{Key: "X-Admin-Secret", Value: "admin"}
-		res := ut.PerformRequest(gateway.Engine, "GET", admin+"?secret=admin", nil)
-		require.Contains(t, res.Body.String(), `"code":"30002"`)
-		res = ut.PerformRequest(gateway.Engine, "GET", admin+"?status=completed&page_num=2&page_size=10", nil, header)
-		require.JSONEq(t, `{"code":"10000","message":"ok","data":{"items":[],"total":0}}`, res.Body.String())
-		body := `{"secret":"admin","id":42}`
-		res = ut.PerformRequest(gateway.Engine, "POST", admin+"/7/complete", &ut.Body{Body: strings.NewReader(body), Len: len(body)},
-			ut.Header{Key: "Content-Type", Value: "application/json"})
-		require.Contains(t, res.Body.String(), `"code":"30002"`)
-		res = ut.PerformRequest(gateway.Engine, "POST", admin+"/7/complete?id=42", nil, header)
-		require.Contains(t, res.Body.String(), `"code":"10000"`)
-	})
+			require.Equal(t, tc.expectRPCCalls, call.Times())
+		})
+	}
+
+	adminCases := []testCase{
+		{
+			name:           "list missing secret",
+			method:         consts.MethodGet,
+			url:            admin,
+			expectContains: `"code":"20001"`,
+		},
+		{
+			name:           "list invalid admin secret",
+			method:         consts.MethodGet,
+			url:            admin + "?secret=wrong",
+			expectContains: `"code":"30002"`,
+		},
+		{
+			name:        "list success",
+			method:      consts.MethodGet,
+			url:         admin + "?secret=admin&status=completed&page_num=2&page_size=10",
+			expectExact: `{"code":"10000","message":"ok","data":{"items":[],"total":0}}`,
+		},
+		{
+			name:           "complete missing secret",
+			method:         consts.MethodPost,
+			url:            admin + "/7/complete",
+			expectContains: `"code":"20001"`,
+		},
+		{
+			name:           "complete invalid admin secret",
+			method:         consts.MethodPost,
+			url:            admin + "/7/complete?secret=wrong",
+			expectContains: `"code":"30002"`,
+		},
+		{
+			name:           "complete uses path id over query id",
+			method:         consts.MethodPost,
+			url:            admin + "/7/complete?secret=admin&id=42",
+			expectContains: `"code":"10000"`,
+		},
+	}
+
+	for _, tc := range adminCases {
+		mockey.PatchConvey(tc.name, t, func() {
+			mockey.Mock(rpc.ListAccountDeletionRequestsRPC).To(func(
+				_ context.Context, r *user.ListAccountDeletionRequestsRequest,
+			) (*user.ListAccountDeletionRequestsResponse, error) {
+				if r.Secret != "admin" {
+					return nil, errno.AuthInvalid
+				}
+				require.Equal(t, "completed", r.GetStatus())
+				require.EqualValues(t, 2, r.GetPageNum())
+				require.EqualValues(t, 10, r.GetPageSize())
+				return &user.ListAccountDeletionRequestsResponse{}, nil
+			}).Build()
+			mockey.Mock(rpc.CompleteAccountDeletionRPC).To(func(_ context.Context, r *user.CompleteAccountDeletionRequest) error {
+				require.EqualValues(t, 7, r.Id)
+				if r.Secret != "admin" {
+					return errno.AuthInvalid
+				}
+				return nil
+			}).Build()
+
+			res := ut.PerformRequest(gateway.Engine, tc.method, tc.url, nil, tc.headers...)
+			if tc.expectExact != "" {
+				require.JSONEq(t, tc.expectExact, res.Body.String())
+			}
+			if tc.expectContains != "" {
+				require.Contains(t, res.Body.String(), tc.expectContains)
+			}
+		})
+	}
 }

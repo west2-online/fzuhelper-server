@@ -26,10 +26,10 @@ import (
 	"github.com/cloudwego/hertz/pkg/app"
 
 	"github.com/west2-online/fzuhelper-server/api/model/api"
-	apimodel "github.com/west2-online/fzuhelper-server/api/model/model"
 	"github.com/west2-online/fzuhelper-server/api/mw"
 	"github.com/west2-online/fzuhelper-server/api/pack"
 	"github.com/west2-online/fzuhelper-server/api/rpc"
+	kitexmodel "github.com/west2-online/fzuhelper-server/kitex_gen/model"
 	"github.com/west2-online/fzuhelper-server/kitex_gen/user"
 	metainfocontext "github.com/west2-online/fzuhelper-server/pkg/base/context"
 	"github.com/west2-online/fzuhelper-server/pkg/constants"
@@ -130,7 +130,11 @@ func GetToken(ctx context.Context, c *app.RequestContext) {
 		pack.RespError(c, err)
 		return
 	}
-	if err = rpc.CancelAccountDeletionOnLoginRPC(ctx, id); err != nil {
+	ctx = metainfocontext.WithLoginData(ctx, &kitexmodel.LoginData{
+		Id:      identifier,
+		Cookies: cookies,
+	})
+	if err = rpc.CancelAccountDeletionOnLoginRPC(ctx, &user.CancelAccountDeletionOnLoginRequest{}); err != nil {
 		logger.WithCtx(ctx).Errorf("CancelAccountDeletionOnLoginRPC: %v", err)
 		pack.RespError(c, errno.InternalServiceError.WithMessage("登录暂未完成，请重试"))
 		return
@@ -298,52 +302,72 @@ func ReorderFriendList(ctx context.Context, c *app.RequestContext) {
 	pack.RespSuccess(c)
 }
 
-// SubmitAccountDeletion records a request for the identity verified by mw.Auth.
+// SubmitAccountDeletion .
+// @router /api/v1/user/account-deletion-requests [POST]
 func SubmitAccountDeletion(ctx context.Context, c *app.RequestContext) {
-	stuID := c.GetString(constants.StuIDContextKey)
-	if stuID == "" {
-		pack.RespError(c, errno.AuthMissing)
+	var err error
+	var req api.SubmitAccountDeletionRequest
+	err = c.BindAndValidate(&req)
+	if err != nil {
+		pack.RespError(c, errno.ParamError.WithError(err))
 		return
 	}
-	record, err := rpc.SubmitAccountDeletionRPC(ctx, stuID)
+
+	resp := new(api.SubmitAccountDeletionResponse)
+	record, err := rpc.SubmitAccountDeletionRPC(ctx, &user.SubmitAccountDeletionRequest{})
 	if err != nil {
 		pack.RespError(c, err)
 		return
 	}
-	pack.RespData(c, &api.SubmitAccountDeletionResponse{ID: record.Id, Status: record.Status, CooldownEndsAt: record.CooldownEndsAt})
+	resp.ID = record.Id
+	resp.Status = record.Status
+	resp.CooldownEndsAt = record.CooldownEndsAt
+	pack.RespData(c, resp)
 }
 
+// ListAccountDeletionRequests .
+// @router /api/v1/admin/account-deletion-requests [GET]
 func ListAccountDeletionRequests(ctx context.Context, c *app.RequestContext) {
+	var err error
 	var req api.ListAccountDeletionRequestsRequest
-	if err := c.BindQuery(&req); err != nil {
+	err = c.BindAndValidate(&req)
+	if err != nil {
 		pack.RespError(c, errno.ParamError.WithError(err))
 		return
 	}
-	resp, err := rpc.ListAccountDeletionRequestsRPC(ctx, &user.ListAccountDeletionRequestsRequest{
-		Secret: string(c.GetHeader("X-Admin-Secret")), PageNum: req.PageNum, PageSize: req.PageSize, Status: req.Status,
+
+	resp := new(api.ListAccountDeletionRequestsResponse)
+	rpcResp, err := rpc.ListAccountDeletionRequestsRPC(ctx, &user.ListAccountDeletionRequestsRequest{
+		Secret:   req.Secret,
+		PageNum:  req.PageNum,
+		PageSize: req.PageSize,
+		Status:   req.Status,
 	})
 	if err != nil {
 		pack.RespError(c, err)
 		return
 	}
 
-	items := make([]*apimodel.AccountDeletionRecord, 0, len(resp.Items))
-	for _, r := range resp.Items {
-		items = append(items, &apimodel.AccountDeletionRecord{
-			ID: r.Id, StuID: r.StuId, Status: r.Status, FirstSubmittedAt: r.FirstSubmittedAt,
-			LastSubmittedAt: r.LastSubmittedAt, CooldownEndsAt: r.CooldownEndsAt, ResolvedAt: r.ResolvedAt,
-		})
-	}
-	pack.RespList(c, &api.ListAccountDeletionRequestsResponse{Items: items, Total: resp.Total})
+	resp.Items = pack.BuildAccountDeletionRecords(rpcResp.Items)
+	resp.Total = rpcResp.Total
+	pack.RespList(c, resp)
 }
 
+// CompleteAccountDeletion .
+// @router /api/v1/admin/account-deletion-requests/:id/complete [POST]
 func CompleteAccountDeletion(ctx context.Context, c *app.RequestContext) {
+	var err error
 	var req api.CompleteAccountDeletionRequest
-	if err := c.BindPath(&req); err != nil {
+	err = c.BindAndValidate(&req)
+	if err != nil {
 		pack.RespError(c, errno.ParamError.WithError(err))
 		return
 	}
-	err := rpc.CompleteAccountDeletionRPC(ctx, &user.CompleteAccountDeletionRequest{Secret: string(c.GetHeader("X-Admin-Secret")), Id: req.ID})
+
+	err = rpc.CompleteAccountDeletionRPC(ctx, &user.CompleteAccountDeletionRequest{
+		Secret: req.Secret,
+		Id:     req.ID,
+	})
 	if err != nil {
 		pack.RespError(c, err)
 		return

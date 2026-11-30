@@ -19,19 +19,30 @@ package service
 import (
 	"math"
 
+	"github.com/west2-online/fzuhelper-server/pkg/base/context"
 	"github.com/west2-online/fzuhelper-server/pkg/db/model"
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
 	"github.com/west2-online/fzuhelper-server/pkg/utils"
 )
 
-func (s *UserService) SubmitAccountDeletion(stuID string) (*model.AccountDeletionRequest, error) {
+func (s *UserService) SubmitAccountDeletion() (*model.AccountDeletionRequest, error) {
+	loginData, err := context.GetLoginData(s.ctx)
+	if err != nil {
+		return nil, err
+	}
+	stuID := context.ExtractIDFromLoginData(loginData)
 	if stuID == "" {
 		return nil, errno.AuthMissing
 	}
 	return s.db.User.SubmitAccountDeletion(s.ctx, stuID)
 }
 
-func (s *UserService) CancelAccountDeletionOnLogin(stuID string) error {
+func (s *UserService) CancelAccountDeletionOnLogin() error {
+	loginData, err := context.GetLoginData(s.ctx)
+	if err != nil {
+		return err
+	}
+	stuID := context.ExtractIDFromLoginData(loginData)
 	if stuID == "" {
 		return errno.AuthMissing
 	}
@@ -45,7 +56,28 @@ func (s *UserService) CompleteAccountDeletion(secret string, id int64) error {
 	if id <= 0 {
 		return errno.ParamError.WithMessage("申请 ID 必须为正整数")
 	}
-	return s.db.User.CompleteAccountDeletion(s.ctx, id)
+	completed, err := s.db.User.CompleteAccountDeletion(s.ctx, id)
+	if err != nil {
+		return err
+	}
+	if completed {
+		return nil
+	}
+	exist, record, err := s.db.User.GetAccountDeletionByID(s.ctx, id)
+	if err != nil {
+		return err
+	}
+	if !exist {
+		return errno.NewErrNo(errno.BizNotExist, "注销申请不存在")
+	}
+	switch record.Status {
+	case model.DeletionCompleted:
+		return nil
+	case model.DeletionCancelled:
+		return errno.NewErrNo(errno.BizLogicCode, "注销申请已撤销")
+	default:
+		return errno.NewErrNo(errno.BizLimitCode, "注销申请尚在七天冷静期内")
+	}
 }
 
 func (s *UserService) ListAccountDeletionRequests(secret, status string, page, size int64) ([]model.AccountDeletionRequest, int64, error) {

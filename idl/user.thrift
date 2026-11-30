@@ -100,9 +100,7 @@ struct ReorderFriendListResponse {
     1: required model.BaseResp base,
 }
 
-// 学号由网关从已校验的登录身份取得。
 struct SubmitAccountDeletionRequest {
-    1: required string stu_id
 }
 
 struct SubmitAccountDeletionResponse {
@@ -129,7 +127,6 @@ struct CompleteAccountDeletionRequest {
 }
 
 struct CancelAccountDeletionOnLoginRequest {
-    1: required string stu_id
 }
 
 struct AccountDeletionActionResponse {

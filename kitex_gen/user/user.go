@@ -782,7 +782,6 @@ func (p *ReorderFriendListResponse) String() string {
 }
 
 type SubmitAccountDeletionRequest struct {
-	StuId string `thrift:"stu_id,1,required" frugal:"1,required,string" json:"stu_id"`
 }
 
 func NewSubmitAccountDeletionRequest() *SubmitAccountDeletionRequest {
@@ -790,13 +789,6 @@ func NewSubmitAccountDeletionRequest() *SubmitAccountDeletionRequest {
 }
 
 func (p *SubmitAccountDeletionRequest) InitDefault() {
-}
-
-func (p *SubmitAccountDeletionRequest) GetStuId() (v string) {
-	return p.StuId
-}
-func (p *SubmitAccountDeletionRequest) SetStuId(val string) {
-	p.StuId = val
 }
 
 func (p *SubmitAccountDeletionRequest) String() string {
@@ -1026,7 +1018,6 @@ func (p *CompleteAccountDeletionRequest) String() string {
 }
 
 type CancelAccountDeletionOnLoginRequest struct {
-	StuId string `thrift:"stu_id,1,required" frugal:"1,required,string" json:"stu_id"`
 }
 
 func NewCancelAccountDeletionOnLoginRequest() *CancelAccountDeletionOnLoginRequest {
@@ -1034,13 +1025,6 @@ func NewCancelAccountDeletionOnLoginRequest() *CancelAccountDeletionOnLoginReque
 }
 
 func (p *CancelAccountDeletionOnLoginRequest) InitDefault() {
-}
-
-func (p *CancelAccountDeletionOnLoginRequest) GetStuId() (v string) {
-	return p.StuId
-}
-func (p *CancelAccountDeletionOnLoginRequest) SetStuId(val string) {
-	p.StuId = val
 }
 
 func (p *CancelAccountDeletionOnLoginRequest) String() string {

@@ -170,8 +170,8 @@ func checkedUserResponse[T interface{ GetBase() *model.BaseResp }](resp T, err e
 	return resp, nil
 }
 
-func SubmitAccountDeletionRPC(ctx context.Context, stuID string) (*model.AccountDeletionRecord, error) {
-	resp, err := checkedUserResponse(userClient.SubmitAccountDeletion(ctx, &user.SubmitAccountDeletionRequest{StuId: stuID}))
+func SubmitAccountDeletionRPC(ctx context.Context, req *user.SubmitAccountDeletionRequest) (*model.AccountDeletionRecord, error) {
+	resp, err := checkedUserResponse(userClient.SubmitAccountDeletion(ctx, req))
 	if err != nil {
 		return nil, err
 	}
@@ -181,8 +181,8 @@ func SubmitAccountDeletionRPC(ctx context.Context, stuID string) (*model.Account
 	return resp.Record, nil
 }
 
-func CancelAccountDeletionOnLoginRPC(ctx context.Context, stuID string) error {
-	_, err := checkedUserResponse(userClient.CancelAccountDeletionOnLogin(ctx, &user.CancelAccountDeletionOnLoginRequest{StuId: stuID}))
+func CancelAccountDeletionOnLoginRPC(ctx context.Context, req *user.CancelAccountDeletionOnLoginRequest) error {
+	_, err := checkedUserResponse(userClient.CancelAccountDeletionOnLogin(ctx, req))
 	return err
 }
 

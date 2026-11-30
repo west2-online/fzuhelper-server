@@ -687,5 +687,8 @@ func _completeaccountdeletionMw() []app.HandlerFunc {
 }
 
 func _submitaccountdeletionMw() []app.HandlerFunc {
-	return []app.HandlerFunc{mw.Auth()}
+	return []app.HandlerFunc{
+		mw.Auth(),
+		mw.GetHeaderParams(),
+	}
 }
