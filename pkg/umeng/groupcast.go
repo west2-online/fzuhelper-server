@@ -26,6 +26,8 @@ import (
 	"net/http"
 	"time"
 
+	"go.uber.org/zap"
+
 	"github.com/west2-online/fzuhelper-server/config"
 	"github.com/west2-online/fzuhelper-server/pkg/constants"
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
@@ -71,8 +73,12 @@ func getXiaomiNoticeProperties(pushType string, keywords []string, notice config
 		return "", nil
 	}
 	if template.ChannelID == "" || template.TemplateID == "" || len(keywords) == 0 || keywords[0] == "" {
-		logger.Warnf("umeng.getXiaomiNoticeProperties: fallback to default channel, push_type=%s channel_id=%q template_id=%q keywords=%d",
-			pushType, template.ChannelID, template.TemplateID, len(keywords))
+		logger.Warn("umeng.getXiaomiNoticeProperties: fallback to default channel",
+			zap.String("push_type", pushType),
+			zap.String("channel_id", template.ChannelID),
+			zap.String("template_id", template.TemplateID),
+			zap.Int("keywords", len(keywords)),
+		)
 		return "", nil
 	}
 
@@ -97,13 +103,28 @@ func getXiaomiNoticeProperties(pushType string, keywords []string, notice config
 // text 由调用方按推送类型拼装好传入；keywords 为模板参数（透传复用，不做字符串反解），例如成绩通知传 []string{courseName}
 func PushByType(pushType, title, text string, keywords []string, ticker, tag, description, deeplink string) {
 	if err := SendAndroidGroupcastWithGoApp(pushType, title, text, ticker, tag, description, deeplink, keywords); err != nil {
-		logger.Errorf("umeng.PushByType: push_type=%s %v", pushType, err)
+		logger.Error("umeng.PushByType: groupcast failed",
+			zap.String("platform", platformAndroid),
+			zap.String("push_type", pushType),
+			zap.String("tag", tag),
+			zap.Error(err),
+		)
 	}
-	if err := SendIOSGroupcast(title, "", text, tag, description, deeplink); err != nil {
-		logger.Errorf("umeng.PushByType: push_type=%s %v", pushType, err)
+	if err := SendIOSGroupcast(pushType, title, "", text, tag, description, deeplink); err != nil {
+		logger.Error("umeng.PushByType: groupcast failed",
+			zap.String("platform", platformIOS),
+			zap.String("push_type", pushType),
+			zap.String("tag", tag),
+			zap.Error(err),
+		)
 	}
-	if err := SendHarmonyGroupcast(title, text, tag, description, deeplink); err != nil {
-		logger.Errorf("umeng.PushByType: push_type=%s %v", pushType, err)
+	if err := SendHarmonyGroupcast(pushType, title, text, tag, description, deeplink); err != nil {
+		logger.Error("umeng.PushByType: groupcast failed",
+			zap.String("platform", platformHarmony),
+			zap.String("push_type", pushType),
+			zap.String("tag", tag),
+			zap.Error(err),
+		)
 	}
 }
 
@@ -154,7 +175,7 @@ func SendAndroidGroupcastWithGoApp(pushType, title, text, ticker, tag, descripti
 		ChannelProperties: channelProperties,
 	}
 
-	return sendGroupcast(platformAndroid, tag, config.Umeng.Android.AppMasterSecret, message)
+	return sendGroupcast(platformAndroid, pushType, tag, config.Umeng.Android.AppMasterSecret, message)
 }
 
 // Android广播函数
@@ -192,11 +213,11 @@ func SendAndroidGroupcastWithUrl(title, text, ticker, url, tag, description stri
 		ChannelProperties: getChannelProperties(title, text),
 	}
 
-	return sendGroupcast(platformAndroid, tag, config.Umeng.Android.AppMasterSecret, message)
+	return sendGroupcast(platformAndroid, "", tag, config.Umeng.Android.AppMasterSecret, message)
 }
 
 // iOS广播函数
-func SendIOSGroupcast(title, subtitle, body, tag, description, deeplink string) error {
+func SendIOSGroupcast(pushType, title, subtitle, body, tag, description, deeplink string) error {
 	message := IOSGroupcastMessage{
 		AppKey:    config.Umeng.IOS.AppKey,
 		Timestamp: fmt.Sprintf("%d", time.Now().Unix()),
@@ -226,11 +247,11 @@ func SendIOSGroupcast(title, subtitle, body, tag, description, deeplink string) 
 		Description: description,
 	}
 
-	return sendGroupcast(platformIOS, tag, config.Umeng.IOS.AppMasterSecret, message)
+	return sendGroupcast(platformIOS, pushType, tag, config.Umeng.IOS.AppMasterSecret, message)
 }
 
 // Harmony广播函数
-func SendHarmonyGroupcast(title, text, tag, description, deeplink string) error {
+func SendHarmonyGroupcast(pushType, title, text, tag, description, deeplink string) error {
 	message := HarmonyGroupcastMessage{
 		AppKey:    config.Umeng.Harmony.AppKey,
 		Timestamp: fmt.Sprintf("%d", time.Now().Unix()),
@@ -261,22 +282,23 @@ func SendHarmonyGroupcast(title, text, tag, description, deeplink string) error 
 		},
 	}
 
-	return sendGroupcast(platformHarmony, tag, config.Umeng.Harmony.AppMasterSecret, message)
+	return sendGroupcast(platformHarmony, pushType, tag, config.Umeng.Harmony.AppMasterSecret, message)
 }
 
 // 通用广播发送逻辑
-// platform 与 tag 仅用于日志埋点，便于按平台、按推送对象检索单次请求结果
-func sendGroupcast(platform, tag, appMasterSecret string, message interface{}) error {
+func sendGroupcast(platform, pushType, tag, appMasterSecret string, message interface{}) error {
 	postBody, err := json.Marshal(message)
 	if err != nil {
-		return errno.Errorf(errno.InternalServiceErrorCode, "umeng.sendGroupcast: %s failed to marshal JSON, tag=%s: %v", platform, tag, err)
+		return errno.Errorf(errno.InternalServiceErrorCode,
+			"umeng.sendGroupcast: %s failed to marshal JSON, push_type=%s tag=%s: %v", platform, pushType, tag, err)
 	}
 
 	sign := generateSign("POST", constants.UmengURL, string(postBody), appMasterSecret)
 
 	req, err := http.NewRequest("POST", constants.UmengURL+"?sign="+sign, bytes.NewBuffer(postBody))
 	if err != nil {
-		return errno.Errorf(errno.InternalServiceErrorCode, "umeng.sendGroupcast: %s failed to create request, tag=%s: %v", platform, tag, err)
+		return errno.Errorf(errno.InternalServiceErrorCode,
+			"umeng.sendGroupcast: %s failed to create request, push_type=%s tag=%s: %v", platform, pushType, tag, err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 
@@ -285,30 +307,45 @@ func sendGroupcast(platform, tag, appMasterSecret string, message interface{}) e
 	start := time.Now()
 	resp, err := client.Do(req)
 	if err != nil {
-		return errno.Errorf(errno.InternalServiceErrorCode, "umeng.sendGroupcast: %s failed to send request, tag=%s cost=%v: %v",
-			platform, tag, time.Since(start), err)
+		return errno.Errorf(errno.InternalServiceErrorCode,
+			"umeng.sendGroupcast: %s failed to send request, push_type=%s tag=%s cost=%v: %v",
+			platform, pushType, tag, time.Since(start), err)
 	}
 	defer func(Body io.ReadCloser) {
 		err := Body.Close()
 		if err != nil {
-			logger.Warnf("umeng.sendGroupcast: %s failed to close response body, tag=%s: %v", platform, tag, err)
+			logger.Warn("umeng.sendGroupcast: failed to close response body",
+				zap.String("platform", platform),
+				zap.String("push_type", pushType),
+				zap.String("tag", tag),
+				zap.Error(err),
+			)
 		}
 	}(resp.Body)
 
 	var response UmengResponse
 	if err = json.NewDecoder(resp.Body).Decode(&response); err != nil {
-		return errno.Errorf(errno.InternalServiceErrorCode, "umeng.sendGroupcast: %s failed to decode response, tag=%s http_status=%d cost=%v: %v",
-			platform, tag, resp.StatusCode, time.Since(start), err)
+		return errno.Errorf(errno.InternalServiceErrorCode,
+			"umeng.sendGroupcast: %s failed to decode response, push_type=%s tag=%s http_status=%d cost=%v: %v",
+			platform, pushType, tag, resp.StatusCode, time.Since(start), err)
 	}
 	cost := time.Since(start)
 
 	if response.Ret != "SUCCESS" {
-		return errno.Errorf(errno.InternalServiceErrorCode, "umeng.sendGroupcast: %s groupcast rejected, tag=%s http_status=%d cost=%v error_code=%s error_msg=%s",
-			platform, tag, resp.StatusCode, cost, response.Data.ErrorCode, response.Data.ErrorMsg)
+		return errno.Errorf(errno.InternalServiceErrorCode,
+			"umeng.sendGroupcast: %s groupcast rejected, push_type=%s tag=%s http_status=%d cost=%v error_code=%s error_msg=%s",
+			platform, pushType, tag, resp.StatusCode, cost, response.Data.ErrorCode, response.Data.ErrorMsg)
 	}
 
-	logger.Infof("umeng.sendGroupcast: %s groupcast accepted, tag=%s task_id=%s msg_id=%s http_status=%d cost=%v",
-		platform, tag, response.Data.TaskID, response.Data.MsgID, resp.StatusCode, cost)
+	logger.Info("umeng.sendGroupcast: groupcast accepted",
+		zap.String("platform", platform),
+		zap.String("push_type", pushType),
+		zap.String("tag", tag),
+		zap.String("task_id", response.Data.TaskID),
+		zap.String("msg_id", response.Data.MsgID),
+		zap.Int("http_status", resp.StatusCode),
+		zap.Duration("cost", cost),
+	)
 	return nil
 }
 

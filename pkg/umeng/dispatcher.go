@@ -20,6 +20,8 @@ import (
 	"sync"
 	"time"
 
+	"go.uber.org/zap"
+
 	"github.com/west2-online/fzuhelper-server/pkg/constants"
 	"github.com/west2-online/fzuhelper-server/pkg/logger"
 )
@@ -132,8 +134,12 @@ func (d *asyncDispatcher) wait() {
 
 	if d.dailyCount >= d.dailyLimit {
 		nextDay := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, now.Location())
-		logger.Warnf("umeng.dispatcher: daily limit reached, sleep until %s, daily_count=%d/%d pending=%d",
-			nextDay.Format(time.DateTime), d.dailyCount, d.dailyLimit, len(d.ch))
+		logger.Warn("umeng.dispatcher: daily limit reached",
+			zap.String("resume_at", nextDay.Format(time.DateTime)),
+			zap.Int("daily_count", d.dailyCount),
+			zap.Int("daily_limit", d.dailyLimit),
+			zap.Int("pending", len(d.ch)),
+		)
 		time.Sleep(time.Until(nextDay))
 		d.dailyCount = 0
 		d.lastResetDate = time.Now()

@@ -64,19 +64,19 @@ func TestPushByType(t *testing.T) {
 			).Build()
 			defer androidPatch.UnPatch()
 
-			iosCalled := false
+			var iosPushType string
 			iosPatch := mockey.Mock(SendIOSGroupcast).To(
-				func(title, subtitle, body, tag, description, deeplink string) error {
-					iosCalled = true
+				func(pushType, title, subtitle, body, tag, description, deeplink string) error {
+					iosPushType = pushType
 					return tt.iosErr
 				},
 			).Build()
 			defer iosPatch.UnPatch()
 
-			harmonyCalled := false
+			var harmonyPushType string
 			harmonyPatch := mockey.Mock(SendHarmonyGroupcast).To(
-				func(title, text, tag, description, deeplink string) error {
-					harmonyCalled = true
+				func(pushType, title, text, tag, description, deeplink string) error {
+					harmonyPushType = pushType
 					return tt.harmonyErr
 				},
 			).Build()
@@ -86,8 +86,8 @@ func TestPushByType(t *testing.T) {
 			PushByType(tt.pushType, "title", "text", []string{"text"}, "ticker", "tag", "description", "deeplink")
 
 			assert.Equal(t, tt.pushType, androidPushType)
-			assert.True(t, iosCalled)
-			assert.True(t, harmonyCalled)
+			assert.Equal(t, tt.pushType, iosPushType)
+			assert.Equal(t, tt.pushType, harmonyPushType)
 		})
 	}
 }
@@ -337,7 +337,7 @@ func TestSendGroupcast(t *testing.T) {
 				defer patch.UnPatch()
 			}
 
-			err := sendGroupcast(platformAndroid, "tag-1", "secret", tt.message)
+			err := sendGroupcast(platformAndroid, constants.UmengPushTypeScore, "tag-1", "secret", tt.message)
 			if tt.wantErrPart == "" {
 				assert.NoError(t, err)
 				return
@@ -358,9 +358,11 @@ func TestSendGroupcastWrappers(t *testing.T) {
 	vendorsVal.Set(reflect.New(vendorsVal.Type().Elem()))
 
 	var gotPlatforms []string
+	var gotPushTypes []string
 	var gotTags []string
-	patch := mockey.Mock(sendGroupcast).To(func(platform, tag, _ string, _ any) error {
+	patch := mockey.Mock(sendGroupcast).To(func(platform, pushType, tag, _ string, _ any) error {
 		gotPlatforms = append(gotPlatforms, platform)
+		gotPushTypes = append(gotPushTypes, pushType)
 		gotTags = append(gotTags, tag)
 		return nil
 	}).Build()
@@ -368,9 +370,10 @@ func TestSendGroupcastWrappers(t *testing.T) {
 
 	assert.NoError(t, SendAndroidGroupcastWithGoApp(constants.UmengPushTypeScore, "t", "x", "", "tag-a", "d", "dl", []string{"math"}))
 	assert.NoError(t, SendAndroidGroupcastWithUrl("t", "x", "", "https://example.com", "tag-u", "d"))
-	assert.NoError(t, SendIOSGroupcast("t", "", "x", "tag-i", "d", "dl"))
-	assert.NoError(t, SendHarmonyGroupcast("t", "x", "tag-h", "d", "dl"))
+	assert.NoError(t, SendIOSGroupcast(constants.UmengPushTypeExam, "t", "", "x", "tag-i", "d", "dl"))
+	assert.NoError(t, SendHarmonyGroupcast(constants.UmengPushTypeTeaching, "t", "x", "tag-h", "d", "dl"))
 
 	assert.Equal(t, []string{platformAndroid, platformAndroid, platformIOS, platformHarmony}, gotPlatforms)
+	assert.Equal(t, []string{constants.UmengPushTypeScore, "", constants.UmengPushTypeExam, constants.UmengPushTypeTeaching}, gotPushTypes)
 	assert.Equal(t, []string{"tag-a", "tag-u", "tag-i", "tag-h"}, gotTags)
 }

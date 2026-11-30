@@ -24,6 +24,7 @@ import (
 	"strings"
 
 	"github.com/bytedance/sonic"
+	"go.uber.org/zap"
 
 	"github.com/west2-online/fzuhelper-server/internal/course/pack"
 	"github.com/west2-online/fzuhelper-server/kitex_gen/course"
@@ -230,9 +231,14 @@ func (s *CourseService) putExamToDatabase(stuId string, term string, rawCourses 
 			return createErr
 		}
 		if offering != nil {
-			logger.WithCtx(s.ctx).Infof(
-				"service.putExamToDatabase: trigger exam notification, stu_id=%s term=%s exam=%q teacher=%s old_exam_time=%q new_exam_time=%q tag=%s",
-				stuId, term, change.Exam.Name, change.Exam.Teacher, change.OldExamTime, change.Exam.ExamTime, change.Tag,
+			logger.WithCtx(s.ctx).Info("service.putExamToDatabase: trigger exam notification",
+				zap.String("stu_id", stuId),
+				zap.String("term", term),
+				zap.String("exam", change.Exam.Name),
+				zap.String("teacher", change.Exam.Teacher),
+				zap.String("old_exam_time", change.OldExamTime),
+				zap.String("new_exam_time", change.Exam.ExamTime),
+				zap.String("tag", change.Tag),
 			)
 			claimed = append(claimed, change)
 		}
@@ -249,7 +255,10 @@ func (s *CourseService) putExamToDatabase(stuId string, term string, rawCourses 
 			s.sendExamNotification(change)
 			return nil
 		}); !ok {
-			logger.WithCtx(s.ctx).Errorf("umeng async queue full, drop exam notification, exam=%q tag=%s", change.Exam.Name, change.Tag)
+			logger.WithCtx(s.ctx).Error("umeng async queue full, drop exam notification",
+				zap.String("exam", change.Exam.Name),
+				zap.String("tag", change.Tag),
+			)
 		}
 	}
 

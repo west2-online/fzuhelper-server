@@ -21,6 +21,7 @@ import (
 	"strings"
 
 	"github.com/bytedance/sonic"
+	"go.uber.org/zap"
 
 	loginmodel "github.com/west2-online/fzuhelper-server/kitex_gen/model"
 	"github.com/west2-online/fzuhelper-server/pkg/base"
@@ -177,15 +178,23 @@ func (s *AcademicService) handleScoreChange(stuID string, scores []*jwch.Mark) (
 					scores[i].Name, scores[i].Semester, scores[i].Teacher,
 					scores[i].ElectiveType, scores[i].Classroom,
 				}, "|"))
-				logger.WithCtx(s.ctx).Infof(
-					"service.handleScoreChange: trigger score notification, stu_id=%s course=%q term=%s teacher=%s old_score=%q new_score=%q tag=%s",
-					stuID, scores[i].Name, scores[i].Semester, scores[i].Teacher, oldScores[i].Score, scores[i].Score, tag,
+				logger.WithCtx(s.ctx).Info("service.handleScoreChange: trigger score notification",
+					zap.String("stu_id", stuID),
+					zap.String("course", scores[i].Name),
+					zap.String("term", scores[i].Semester),
+					zap.String("teacher", scores[i].Teacher),
+					zap.String("old_score", oldScores[i].Score),
+					zap.String("new_score", scores[i].Score),
+					zap.String("tag", tag),
 				)
 				if ok := umeng.EnqueueAsync(func() error {
 					s.sendNotifications(scores[i].Name, tag)
 					return nil
 				}); !ok {
-					logger.WithCtx(s.ctx).Errorf("umeng async queue full, drop score notification, course=%q tag=%s", scores[i].Name, tag)
+					logger.WithCtx(s.ctx).Error("umeng async queue full, drop score notification",
+						zap.String("course", scores[i].Name),
+						zap.String("tag", tag),
+					)
 				}
 				// 写入课程信息，代表发送过通知
 				_, err = s.db.Academic.CreateCourseOffering(s.ctx, &model.CourseOffering{
