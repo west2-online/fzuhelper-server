@@ -42,8 +42,14 @@ const (
 
 func getChannelProperties(title, content string) AndroidChannelProperties {
 	return AndroidChannelProperties{
-		ChannelActivity:         config.Vendors.ChannelActivity,
-		VivoCategory:            config.Vendors.VivoCategory,
+		ChannelActivity: config.Vendors.ChannelActivity,
+		VivoPrivateMsgTemplate: VivoTemplateMsg{
+			TemplateID: config.Vendors.Vivo.TemplateID,
+			TemplateParameters: &VivoTemplateParameters{
+				Title:   title,
+				Content: content,
+			},
+		},
 		OppoChannelID:           config.Vendors.Oppo.ChannelID,
 		OppoCategory:            config.Vendors.Oppo.Category,
 		OppoNotifyLevel:         config.Vendors.Oppo.NotifyLevel,
