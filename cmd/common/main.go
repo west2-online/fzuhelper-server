@@ -28,6 +28,7 @@ import (
 
 	"github.com/cloudwego/kitex/server"
 	etcd "github.com/kitex-contrib/registry-etcd"
+	"go.uber.org/zap"
 
 	"github.com/west2-online/fzuhelper-server/config"
 	"github.com/west2-online/fzuhelper-server/internal/common"
@@ -226,10 +227,12 @@ func syncNoticeTask(ctx context.Context) error {
 				"教务处",
 				deeplink,
 			)
-			logger.WithCtx(ctx).Infof("notice sync task: notice send success")
 			return nil
 		}); !ok {
-			logger.WithCtx(ctx).Errorf("umeng async queue full, drop notice notification")
+			logger.WithCtx(ctx).Error("umeng async queue full, drop notice notification",
+				zap.String("title", info.Title),
+				zap.String("url", info.URL),
+			)
 		}
 	}
 	return nil

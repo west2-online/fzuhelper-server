@@ -150,6 +150,33 @@ struct ReorderFriendListResponse {
     1: required model.BaseResp base,
 }
 
+struct SubmitAccountDeletionRequest {}
+
+struct SubmitAccountDeletionResponse {
+    1: required i64 id
+    2: required string status
+    3: required i64 cooldown_ends_at // Unix 毫秒
+}
+
+struct ListAccountDeletionRequestsRequest {
+    1: required string secret
+    2: optional i64 page_num
+    3: optional i64 page_size
+    4: optional string status
+}
+
+struct ListAccountDeletionRequestsResponse {
+    1: required list<model.AccountDeletionRecord> items
+    2: required i64 total
+}
+
+struct CompleteAccountDeletionRequest {
+    1: required string secret
+    2: required i64 id (api.path="id")
+}
+
+struct CompleteAccountDeletionResponse {}
+
 service UserService {
     // 后端自动登录（含验证码识别），该接口默认不提供给客户端，仅供测试
     GetLoginDataResponse GetLoginData(1: GetLoginDataRequest request)(api.get="/api/v1/internal/user/login"), # 后端内部测试接口使用，使用 internal 前缀做区别
@@ -177,6 +204,12 @@ service UserService {
     GetFriendMaxNumResponse GetFriendMaxNum(1: GetFriendMaxNumRequest request)(api.get = "/api/v1/user/friend/max-num")
     // 好友列表排序
     ReorderFriendListResponse ReorderFriendList(1: ReorderFriendListRequest request)(api.post = "/api/v1/user/friend/reorder")
+    // 提交或重置当前用户的注销申请
+    SubmitAccountDeletionResponse SubmitAccountDeletion(1: SubmitAccountDeletionRequest request)(api.post="/api/v1/user/account-deletion-requests")
+    // 分页查看注销申请（管理员）
+    ListAccountDeletionRequestsResponse ListAccountDeletionRequests(1: ListAccountDeletionRequestsRequest request)(api.get="/api/v1/admin/account-deletion-requests")
+    // 冷静期结束后标记完成（管理员）
+    CompleteAccountDeletionResponse CompleteAccountDeletion(1: CompleteAccountDeletionRequest request)(api.post="/api/v1/admin/account-deletion-requests/:id/complete")
 }
 
 ## ----------------------------------------------------------------------------
