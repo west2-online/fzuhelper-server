@@ -147,6 +147,9 @@ func TestGetPolicy(t *testing.T) {
 
 	policy := GetPolicy()
 	conds := policyConditions(t, policy)
+	for _, cond := range conds {
+		assert.NotContains(t, cond, "region")
+	}
 
 	assert.Equal(t, config.CosUpload.Bucket, findCondition(conds, "bucket"))
 	assert.Equal(t, "sha1", findCondition(conds, "q-sign-algorithm"))

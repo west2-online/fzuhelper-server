@@ -583,7 +583,6 @@ struct UploadRequest{
 
 struct UploadResponse{
     1: model.BaseResp base,
-
 }
 
 struct UploadParamsRequest{
@@ -591,9 +590,9 @@ struct UploadParamsRequest{
 }
 
 struct UploadParamsResponse{
-    1: optional model.BaseResp base,
-    2: optional string policy,
-    3: optional string authorization,
+    1: string policy,
+    2: string authorization,
+    3: string region,
 }
 
 struct DownloadReleaseApkRequest{

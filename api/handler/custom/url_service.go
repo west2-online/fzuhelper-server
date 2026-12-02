@@ -109,7 +109,7 @@ func GetUploadParams(ctx context.Context, c *app.RequestContext) {
 	}
 
 	resp := new(api.UploadParamsResponse)
-	policy, auth, err := rpc.UploadParamsRPC(ctx, &version.UploadParamsRequest{Password: req.Password})
+	resp.Policy, resp.Authorization, resp.Region, err = rpc.UploadParamsRPC(ctx, &version.UploadParamsRequest{Password: req.Password})
 	if err != nil {
 		if errNo := errno.ConvertErr(err); errNo.ErrorCode == http.StatusUnauthorized {
 			c.String(consts.StatusOK, urlCustomErrorMsg)
@@ -118,9 +118,7 @@ func GetUploadParams(ctx context.Context, c *app.RequestContext) {
 		pack.RespError(c, err)
 		return
 	}
-	resp.Policy = policy
-	resp.Authorization = auth
-	c.JSON(consts.StatusOK, resp)
+	pack.RespData(c, resp)
 }
 
 // GetReleaseVersionModify .
