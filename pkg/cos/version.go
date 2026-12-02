@@ -23,12 +23,12 @@ import (
 	"crypto/sha1"
 	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"io"
 	"strings"
 	"time"
 
+	"github.com/bytedance/sonic"
 	"github.com/west2-online/fzuhelper-server/config"
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
 	"github.com/west2-online/fzuhelper-server/pkg/logger"
@@ -80,81 +80,46 @@ func URlGetFile(url string) (*[]byte, error) {
 	return &file, nil
 }
 
-// GetPolicy 生成 COS PostObject 表单上传的 policy(base64)
-func GetPolicy() string {
+// GetPolicy 生成 COS PostObject 表单上传的 policy
+func GetPolicy() (map[string]any, string) {
 	start := time.Now().Unix()
 	end := start + config.CosUpload.TokenTimeout
 	keyTime := fmt.Sprintf("%d;%d", start, end)
 
-	policy := map[string]interface{}{
+	return map[string]any{
 		"expiration": time.Unix(end, 0).UTC().Format("2006-01-02T15:04:05.000Z"),
-		"conditions": []interface{}{
+		"conditions": []any{
 			map[string]string{"bucket": config.CosUpload.Bucket},
 			[]string{"starts-with", "$key", config.CosUpload.Path},
 			map[string]string{"q-sign-algorithm": "sha1"},
 			map[string]string{"q-ak": config.CosUpload.SecretID},
 			map[string]string{"q-sign-time": keyTime},
 		},
-	}
-
-	policyJSON, _ := json.Marshal(policy)
-	return base64.StdEncoding.EncodeToString(policyJSON)
+	}, keyTime
 }
 
 // SignStr 根据policy生成 COS PostObject 的 authorization 串
-func SignStr(policy string) string {
-	keyTime := keyTimeFromPolicy(policy)
+func SignStr(policy map[string]any, keyTime string) (string, string, error) {
+	policyJSON, err := sonic.Marshal(policy)
+	if err != nil {
+		return "", "", fmt.Errorf("marshal COS upload policy: %w", err)
+	}
 	signKey := hmacSHA1Hex(config.CosUpload.SecretKey, keyTime)
-	stringToSign := strings.Join([]string{
-		"sha1",
-		keyTime,
-		sha1Hex(policy),
-		"",
-	}, "\n")
-	signature := hmacSHA1Hex(signKey, stringToSign)
+	policyHash := sha1.Sum(policyJSON)
+	signature := hmacSHA1Hex(signKey, hex.EncodeToString(policyHash[:]))
 
-	return strings.Join([]string{
+	authorization := strings.Join([]string{
 		"q-sign-algorithm=sha1",
 		"q-ak=" + config.CosUpload.SecretID,
 		"q-key-time=" + keyTime,
 		"q-sign-time=" + keyTime,
 		"q-signature=" + signature,
 	}, "&")
-}
-
-// keyTimeFromPolicy 从 policy 中解析 q-sign-time,保证签名与 policy 条件一致
-func keyTimeFromPolicy(policy string) string {
-	policyJSON, err := base64.StdEncoding.DecodeString(policy)
-	if err != nil {
-		return ""
-	}
-
-	// conditions 是混合类型数组(对象与 ["starts-with",...] 数组并存),需逐条解析
-	var p struct {
-		Conditions []json.RawMessage `json:"conditions"`
-	}
-	if err := json.Unmarshal(policyJSON, &p); err != nil {
-		return ""
-	}
-	for _, raw := range p.Conditions {
-		var cond map[string]string
-		if err := json.Unmarshal(raw, &cond); err == nil {
-			if v, ok := cond["q-sign-time"]; ok {
-				return v
-			}
-		}
-	}
-	return ""
+	return base64.StdEncoding.EncodeToString(policyJSON), authorization, nil
 }
 
 func hmacSHA1Hex(key, msg string) string {
 	h := hmac.New(sha1.New, []byte(key))
-	h.Write([]byte(msg))
-	return hex.EncodeToString(h.Sum(nil))
-}
-
-func sha1Hex(msg string) string {
-	h := sha1.New()
 	h.Write([]byte(msg))
 	return hex.EncodeToString(h.Sum(nil))
 }
