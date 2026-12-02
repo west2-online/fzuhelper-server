@@ -218,18 +218,21 @@ func TestGetUploadParams(t *testing.T) {
 		password       string
 		mockPolicy     string
 		mockAuth       string
+		mockRegion     string
 		mockRPCErr     error
 		expectContains string
+		expectJSON     string
 	}
 
 	testCases := []testCase{
 		{
-			name:           "success",
-			url:            "/api/v1/url/api/uploadparams",
-			password:       "correct_password",
-			mockPolicy:     "test_policy",
-			mockAuth:       "test_auth",
-			expectContains: `{"policy":"test_policy","authorization":"test_auth"}`,
+			name:       "success",
+			url:        "/api/v1/url/api/uploadparams",
+			password:   "correct_password",
+			mockPolicy: "test_policy",
+			mockAuth:   "test_auth",
+			mockRegion: "ap-guangzhou",
+			expectJSON: `{"code":"10000","message":"Success","data":{"policy":"test_policy","authorization":"test_auth","region":"ap-guangzhou"}}`,
 		},
 		{
 			name:           "bind error",
@@ -259,7 +262,7 @@ func TestGetUploadParams(t *testing.T) {
 	for _, tc := range testCases {
 		mockey.PatchConvey(tc.name, t, func() {
 			mockey.Mock(rpc.UploadParamsRPC).To(func(ctx context.Context, req *version.UploadParamsRequest) (string, string, string, error) {
-				return tc.mockPolicy, tc.mockAuth, "ap-guangzhou", tc.mockRPCErr
+				return tc.mockPolicy, tc.mockAuth, tc.mockRegion, tc.mockRPCErr
 			}).Build()
 
 			buf, contentType := buildUploadParamsForm(tc.password)
@@ -267,6 +270,10 @@ func TestGetUploadParams(t *testing.T) {
 				&ut.Body{Body: buf, Len: buf.Len()},
 				ut.Header{Key: "Content-Type", Value: contentType})
 			assert.Equal(t, consts.StatusOK, res.Result().StatusCode())
+			if tc.expectJSON != "" {
+				assert.JSONEq(t, tc.expectJSON, string(res.Result().Body()))
+				return
+			}
 			assert.Contains(t, string(res.Result().Body()), tc.expectContains)
 		})
 	}
