@@ -229,7 +229,7 @@ func TestGetUploadParams(t *testing.T) {
 			password:       "correct_password",
 			mockPolicy:     "test_policy",
 			mockAuth:       "test_auth",
-			expectContains: "test_policy",
+			expectContains: `{"policy":"test_policy","authorization":"test_auth"}`,
 		},
 		{
 			name:           "bind error",
@@ -258,8 +258,8 @@ func TestGetUploadParams(t *testing.T) {
 	defer mockey.UnPatchAll()
 	for _, tc := range testCases {
 		mockey.PatchConvey(tc.name, t, func() {
-			mockey.Mock(rpc.UploadParamsRPC).To(func(ctx context.Context, req *version.UploadParamsRequest) (*string, *string, error) {
-				return &tc.mockPolicy, &tc.mockAuth, tc.mockRPCErr
+			mockey.Mock(rpc.UploadParamsRPC).To(func(ctx context.Context, req *version.UploadParamsRequest) (string, string, string, error) {
+				return tc.mockPolicy, tc.mockAuth, "ap-guangzhou", tc.mockRPCErr
 			}).Build()
 
 			buf, contentType := buildUploadParamsForm(tc.password)
