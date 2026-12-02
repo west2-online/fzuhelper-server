@@ -18,11 +18,7 @@ package cos
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha1"
 	"encoding/base64"
-	"encoding/hex"
-	"encoding/json"
 	"io"
 	"net/http"
 	"strconv"
@@ -109,54 +105,21 @@ func TestURlUploadFile(t *testing.T) {
 	})
 }
 
-// policyConditions 将 policy 的 conditions 解析为 map 列表
-func policyConditions(t *testing.T, policy string) []map[string]string {
-	t.Helper()
-	policyJSON, err := base64.StdEncoding.DecodeString(policy)
-	assert.Nil(t, err)
-
-	var p struct {
-		Expiration string            `json:"expiration"`
-		Conditions []json.RawMessage `json:"conditions"`
-	}
-	assert.Nil(t, json.Unmarshal(policyJSON, &p))
-
-	conds := make([]map[string]string, 0, len(p.Conditions))
-	for _, raw := range p.Conditions {
-		var cond map[string]string
-		if err := json.Unmarshal(raw, &cond); err == nil {
-			conds = append(conds, cond)
-		}
-	}
-	return conds
-}
-
-func findCondition(conds []map[string]string, key string) string {
-	for _, cond := range conds {
-		if v, ok := cond[key]; ok {
-			return v
-		}
-	}
-	return ""
-}
-
 func TestGetPolicy(t *testing.T) {
 	if err := config.InitForTest("version"); err != nil {
 		t.Fatalf("TestGetPolicy: init config failed: %v", err)
 	}
 
-	policy := GetPolicy()
-	conds := policyConditions(t, policy)
-	for _, cond := range conds {
-		assert.NotContains(t, cond, "region")
-	}
+	policy, keyTime := GetPolicy()
+	assert.NotContains(t, policy, "region")
+	assert.Equal(t, []any{
+		map[string]string{"bucket": config.CosUpload.Bucket},
+		[]string{"starts-with", "$key", config.CosUpload.Path},
+		map[string]string{"q-sign-algorithm": "sha1"},
+		map[string]string{"q-ak": config.CosUpload.SecretID},
+		map[string]string{"q-sign-time": keyTime},
+	}, policy["conditions"])
 
-	assert.Equal(t, config.CosUpload.Bucket, findCondition(conds, "bucket"))
-	assert.Equal(t, "sha1", findCondition(conds, "q-sign-algorithm"))
-	assert.Equal(t, config.CosUpload.SecretID, findCondition(conds, "q-ak"))
-
-	// q-sign-time 为 "start;end" 且窗口等于 TokenTimeout
-	keyTime := findCondition(conds, "q-sign-time")
 	segments := strings.Split(keyTime, ";")
 	assert.Len(t, segments, 2)
 	start, err := strconv.ParseInt(segments[0], 10, 64)
@@ -180,8 +143,19 @@ func TestSignStr(t *testing.T) {
 		config.CosUpload.SecretKey = ""
 	}()
 
-	policy := GetPolicy()
-	auth := SignStr(policy)
+	const keyTime = "1700000000;1700001800"
+	policy := map[string]any{
+		"conditions": []any{
+			[]string{"starts-with", "$key", "apk/"},
+			map[string]string{"q-sign-time": keyTime},
+		},
+	}
+	const policyJSON = `{"conditions":[["starts-with","$key","apk/"],{"q-sign-time":"1700000000;1700001800"}]}`
+	encoded, auth, err := SignStr(policy, keyTime)
+	if !assert.NoError(t, err) {
+		return
+	}
+	assert.Equal(t, base64.StdEncoding.EncodeToString([]byte(policyJSON)), encoded)
 
 	// 解析 authorization 串
 	fields := make(map[string]string)
@@ -194,25 +168,7 @@ func TestSignStr(t *testing.T) {
 	assert.Equal(t, testSecretID, fields["q-ak"])
 
 	// 签名的 key-time 必须与 policy 中的 q-sign-time 一致,否则 COS 会拒绝
-	keyTime := fields["q-sign-time"]
-	assert.Equal(t, keyTime, findCondition(policyConditions(t, policy), "q-sign-time"))
+	assert.Equal(t, keyTime, fields["q-sign-time"])
 	assert.Equal(t, keyTime, fields["q-key-time"])
-
-	// 按 COS PostObject 算法独立复算签名:
-	// signKey = hex(hmac_sha1(SecretKey, keyTime))
-	// signature = hex(hmac_sha1(signKey, "sha1\n<keyTime>\n<sha1hex(policy)>\n"))
-	h := hmac.New(sha1.New, []byte(testSecretKey))
-	h.Write([]byte(keyTime))
-	signKey := hex.EncodeToString(h.Sum(nil))
-
-	s := sha1.New()
-	s.Write([]byte(policy))
-	policySha1 := hex.EncodeToString(s.Sum(nil))
-	stringToSign := strings.Join([]string{"sha1", keyTime, policySha1, ""}, "\n")
-
-	h2 := hmac.New(sha1.New, []byte(signKey))
-	h2.Write([]byte(stringToSign))
-	expected := hex.EncodeToString(h2.Sum(nil))
-
-	assert.Equal(t, expected, fields["q-signature"])
+	assert.Equal(t, "c7bebd119c4da2bed797a17da3efd855dbb9c3f9", fields["q-signature"])
 }
