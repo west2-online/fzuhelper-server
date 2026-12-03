@@ -32,9 +32,9 @@ require (
 	github.com/west2-online/jwch v0.2.49
 	github.com/west2-online/yjsy v0.0.12
 	go.baoshuo.dev/llmfunc v0.0.2
-	go.opentelemetry.io/contrib/bridges/otelzap v0.18.0
+	go.opentelemetry.io/contrib/bridges/otelzap v0.21.0
 	go.opentelemetry.io/otel/sdk v1.45.0
-	go.uber.org/zap v1.27.1
+	go.uber.org/zap v1.28.0
 	golang.org/x/image v0.47.0
 	golang.org/x/sync v0.24.0
 	gorm.io/driver/mysql v1.6.0
