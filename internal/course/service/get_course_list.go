@@ -41,7 +41,6 @@ import (
 	"github.com/west2-online/yjsy"
 )
 
-// CourseListResult 是「学期选课」页面的解析结果：课程与考场来自同一次页面请求。
 type CourseListResult struct {
 	Courses []*kitexModel.Course
 	Exams   []*kitexModel.ExamRoomInfo
@@ -72,9 +71,10 @@ func (s *CourseService) GetCourseList(req *course.CourseListRequest, loginData *
 			if err != nil {
 				return nil, fmt.Errorf("service.GetCourseList: Get courses fail: %w", err)
 			}
+			courses = s.removeDuplicateCourses(courses)
 			return &CourseListResult{
-				Courses: s.removeDuplicateCourses(pack.BuildCourse(courses)),
-				Exams:   buildExamRoomInfo(courses),
+				Courses: pack.BuildCourse(courses),
+				Exams:   pack.BuildExamRoomInfo(courses),
 			}, nil
 		}
 	}
@@ -136,9 +136,10 @@ func (s *CourseService) GetCourseList(req *course.CourseListRequest, loginData *
 		return s.putTermToDatabase(stuId, pack.BuildTermOnDB(terms.Terms))
 	}})
 
+	courses = s.removeDuplicateCourses(courses)
 	return &CourseListResult{
-		Courses: s.removeDuplicateCourses(pack.BuildCourse(courses)),
-		Exams:   buildExamRoomInfo(courses),
+		Courses: pack.BuildCourse(courses),
+		Exams:   pack.BuildExamRoomInfo(courses),
 	}, nil
 }
 
@@ -307,7 +308,7 @@ func (s *CourseService) GetCourseListYjsy(req *course.CourseListRequest, loginDa
 			}
 			return &CourseListResult{
 				Courses: pack.BuildCourseYjsy(courses),
-				Exams:   buildExamRoomInfoYjsy(courses),
+				Exams:   pack.BuildExamRoomInfoYjsy(courses),
 			}, nil
 		}
 	}
@@ -352,14 +353,14 @@ func (s *CourseService) GetCourseListYjsy(req *course.CourseListRequest, loginDa
 
 	return &CourseListResult{
 		Courses: pack.BuildCourseYjsy(courses),
-		Exams:   buildExamRoomInfoYjsy(courses),
+		Exams:   pack.BuildExamRoomInfoYjsy(courses),
 	}, nil
 }
 
 // removeDuplicateCourses 移除重复课程，只保留第一个出现的。
-func (s *CourseService) removeDuplicateCourses(courses []*kitexModel.Course) []*kitexModel.Course {
+func (s *CourseService) removeDuplicateCourses(courses []*jwch.Course) []*jwch.Course {
 	seen := make(map[string]struct{})
-	var result []*kitexModel.Course
+	var result []*jwch.Course
 
 	for _, c := range courses {
 		srIDs := make([]string, 0, len(c.ScheduleRules))
@@ -391,7 +392,7 @@ func (s *CourseService) getSemesterCourses(stuID string, term string, isGraduate
 		if err != nil {
 			return nil, fmt.Errorf("service.GetSemesterCourses: Get courses fail: %w", err)
 		}
-		return s.removeDuplicateCourses(pack.BuildCourse(courses)), nil
+		return pack.BuildCourse(s.removeDuplicateCourses(courses)), nil
 	}
 	// 从数据中获取课程表
 	var courses *model.UserCourse

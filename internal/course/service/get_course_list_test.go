@@ -116,10 +116,14 @@ func TestGetCourseList(t *testing.T) {
 
 	examCourses := []*jwch.Course{
 		{
-			Name:        "College English",
-			Credits:     "2.0",
-			Teacher:     "Prof. Wang",
-			RawExamTime: "2026年06月26日14:00-18:00旗山东3-106",
+			Name:    "College English",
+			Credits: "2.0",
+			Teacher: "Prof. Wang",
+			ExamTime: &jwch.ExamTime{
+				Date:     "2026年06月26日",
+				Time:     "14:00-18:00",
+				Location: "旗山东3-106",
+			},
 		},
 	}
 	examResult := []*model.ExamRoomInfo{
@@ -357,16 +361,20 @@ func TestGetCourseListYjsy(t *testing.T) {
 
 	mockResult := pack.BuildCourseYjsy(mockCourses)
 	mockExamResult := []*model.ExamRoomInfo{
-		{Name: "Mathematics", Teacher: "Prof. John", Location: "暂无考场数据"},
-		{Name: "Physics", Teacher: "Prof. Smith", Location: "暂无考场数据"},
+		{Name: "Mathematics", Teacher: "Prof. John"},
+		{Name: "Physics", Teacher: "Prof. Smith"},
 	}
 
 	examCourses := []*yjsy.Course{
 		{
-			Name:        "Numerical Analysis",
-			Credits:     "2.0",
-			Teacher:     "Prof. Wang",
-			RawExamTime: "2026年06月22日14:00-16:00旗山东3-101",
+			Name:    "Numerical Analysis",
+			Credits: "2.0",
+			Teacher: "Prof. Wang",
+			ExamTime: &yjsy.ExamTime{
+				Date:     "2023/11/18",
+				Time:     "09:00-11:00",
+				Location: "旗山校区_西3-501",
+			},
 		},
 	}
 	examResult := []*model.ExamRoomInfo{
@@ -374,9 +382,9 @@ func TestGetCourseListYjsy(t *testing.T) {
 			Name:     "Numerical Analysis",
 			Credit:   "2.0",
 			Teacher:  "Prof. Wang",
-			Date:     "2026年06月22日",
-			Time:     "14:00-16:00",
-			Location: "旗山东3-101",
+			Date:     "2023/11/18",
+			Time:     "09:00-11:00",
+			Location: "旗山校区_西3-501",
 		},
 	}
 
