@@ -36,7 +36,8 @@ import (
 func TestGetExamRoomInfo(t *testing.T) {
 	type testCase struct {
 		name          string
-		mockReturn    []*jwch.ExamRoomInfo
+		mockTermsErr  error
+		mockReturn    []*jwch.Course
 		mockError     error
 		expectResult  []*model.ExamRoomInfo
 		expectError   bool
@@ -47,8 +48,10 @@ func TestGetExamRoomInfo(t *testing.T) {
 	tests := []testCase{
 		{
 			name: "GetExamRoomInfoWithoutCache",
-			mockReturn: []*jwch.ExamRoomInfo{
-				{Location: "旗山东1"},
+			mockReturn: []*jwch.Course{
+				{
+					ExamTime: &jwch.ExamTime{Location: "旗山东1"},
+				},
 			},
 			expectResult: []*model.ExamRoomInfo{
 				{Location: "旗山东1"},
@@ -56,9 +59,6 @@ func TestGetExamRoomInfo(t *testing.T) {
 		},
 		{
 			name: "GetExamRoomInfoFromCache",
-			mockReturn: []*jwch.ExamRoomInfo{
-				{Location: "旗山东1"},
-			},
 			expectResult: []*model.ExamRoomInfo{
 				{Location: "旗山东1"},
 			},
@@ -71,14 +71,19 @@ func TestGetExamRoomInfo(t *testing.T) {
 			cacheGetError: assert.AnError,
 		},
 		{
+			name:         "GetExamRoomInfoJwchTermsError",
+			mockTermsErr: assert.AnError,
+			expectError:  true,
+		},
+		{
 			name:        "GetExamRoomInfoJwchError",
 			mockError:   assert.AnError,
 			expectError: true,
 		},
 		{
 			name:         "GetExamRoomInfoEmptyResult",
-			mockReturn:   []*jwch.ExamRoomInfo{},
-			expectResult: []*model.ExamRoomInfo(nil),
+			mockReturn:   []*jwch.Course{},
+			expectResult: []*model.ExamRoomInfo{},
 		},
 	}
 
@@ -96,7 +101,8 @@ func TestGetExamRoomInfo(t *testing.T) {
 			mockey.Mock((*cache.Cache).IsKeyExist).Return(tc.expectCached).Build()
 			mockey.Mock((*classroomCache.CacheClassroom).GetExamRoom).Return(tc.expectResult, tc.cacheGetError).Build()
 			mockey.Mock((*jwch.Student).WithLoginData).Return(jwch.NewStudent()).Build()
-			mockey.Mock((*jwch.Student).GetExamRoom).Return(tc.mockReturn, tc.mockError).Build()
+			mockey.Mock((*jwch.Student).GetTerms).Return(&jwch.Term{ViewState: "vs", EventValidation: "ev"}, tc.mockTermsErr).Build()
+			mockey.Mock((*jwch.Student).GetSemesterCourses).Return(tc.mockReturn, tc.mockError).Build()
 			// mock login data
 			loginData := &model.LoginData{
 				Id:      "123456789",
@@ -120,7 +126,7 @@ func TestGetExamRoomInfo(t *testing.T) {
 func TestGetExamRoomInfoYjsy(t *testing.T) {
 	type testCase struct {
 		name          string
-		mockReturn    []*yjsy.ExamRoomInfo
+		mockReturn    []*yjsy.Course
 		mockError     error
 		expectResult  []*model.ExamRoomInfo
 		expectError   bool
@@ -131,8 +137,10 @@ func TestGetExamRoomInfoYjsy(t *testing.T) {
 	tests := []testCase{
 		{
 			name: "GetExamRoomInfoYjsyWithoutCache",
-			mockReturn: []*yjsy.ExamRoomInfo{
-				{Location: "旗山东1"},
+			mockReturn: []*yjsy.Course{
+				{
+					ExamTime: &yjsy.ExamTime{Location: "旗山东1"},
+				},
 			},
 			expectResult: []*model.ExamRoomInfo{
 				{Location: "旗山东1"},
@@ -140,9 +148,6 @@ func TestGetExamRoomInfoYjsy(t *testing.T) {
 		},
 		{
 			name: "GetExamRoomInfoYjsyFromCache",
-			mockReturn: []*yjsy.ExamRoomInfo{
-				{Location: "旗山东1"},
-			},
 			expectResult: []*model.ExamRoomInfo{
 				{Location: "旗山东1"},
 			},
@@ -161,8 +166,8 @@ func TestGetExamRoomInfoYjsy(t *testing.T) {
 		},
 		{
 			name:         "GetExamRoomInfoYjsyEmptyResult",
-			mockReturn:   []*yjsy.ExamRoomInfo{},
-			expectResult: []*model.ExamRoomInfo(nil),
+			mockReturn:   []*yjsy.Course{},
+			expectResult: []*model.ExamRoomInfo{},
 		},
 	}
 
@@ -181,7 +186,7 @@ func TestGetExamRoomInfoYjsy(t *testing.T) {
 			mockey.Mock((*cache.Cache).IsKeyExist).Return(tc.expectCached).Build()
 			mockey.Mock((*classroomCache.CacheClassroom).GetExamRoom).Return(tc.expectResult, tc.cacheGetError).Build()
 			mockey.Mock((*yjsy.Student).WithLoginData).Return(yjsy.NewStudent()).Build()
-			mockey.Mock((*yjsy.Student).GetExamRoom).Return(tc.mockReturn, tc.mockError).Build()
+			mockey.Mock((*yjsy.Student).GetSemesterCourses).Return(tc.mockReturn, tc.mockError).Build()
 			// mock login data
 			loginData := &model.LoginData{
 				Id:      "123456789",
