@@ -23,7 +23,6 @@ import (
 	mcpgoserver "github.com/mark3labs/mcp-go/server"
 
 	"github.com/west2-online/fzuhelper-server/api/rpc"
-	"github.com/west2-online/fzuhelper-server/kitex_gen/classroom"
 	"github.com/west2-online/fzuhelper-server/kitex_gen/course"
 )
 
@@ -78,7 +77,7 @@ func handleGetExamRoom(ctx context.Context, request mcp.CallToolRequest) (*mcp.C
 		term = locateDate.Year + locateDate.Term
 	}
 
-	examRooms, err := rpc.GetExamRoomInfoRPC(ctx, &classroom.ExamRoomInfoRequest{
+	res, err := rpc.GetCourseListRPC(ctx, &course.CourseListRequest{
 		Term: term,
 	})
 	if err != nil {
@@ -87,6 +86,6 @@ func handleGetExamRoom(ctx context.Context, request mcp.CallToolRequest) (*mcp.C
 
 	return mcp.NewToolResultJSON(map[string]any{
 		"term":       term,
-		"exam_rooms": examRooms,
+		"exam_rooms": res.Exams,
 	})
 }
