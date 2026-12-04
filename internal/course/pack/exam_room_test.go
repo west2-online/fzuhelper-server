@@ -70,6 +70,54 @@ func TestBuildExamRoomInfo(t *testing.T) {
 
 		assert.Equal(t, expected, BuildExamRoomInfo(courses))
 	})
+
+	t.Run("preserve both normal and retake exams for the same course", func(t *testing.T) {
+		courses := []*jwch.Course{
+			{
+				Name:     "高等数学B（下）",
+				Credits:  "5",
+				Teacher:  "江良平",
+				ExamType: "正常考考试",
+				ExamTime: &jwch.ExamTime{
+					Date:     "2026年07月04日",
+					Time:     "08:30-10:30",
+					Location: "铜盘A311",
+				},
+			},
+			{
+				Name:     "高等数学B（下）",
+				Credits:  "5",
+				Teacher:  "江良平",
+				ExamType: "正常考考试补考",
+				ExamTime: &jwch.ExamTime{
+					Date:     "2026年08月30日",
+					Time:     "08:00-10:00",
+					Location: "旗山东2-109",
+				},
+			},
+		}
+
+		expected := []*model.ExamRoomInfo{
+			{
+				Name:     "高等数学B（下）",
+				Credit:   "5",
+				Teacher:  "江良平",
+				Date:     "2026年07月04日",
+				Time:     "08:30-10:30",
+				Location: "铜盘A311",
+			},
+			{
+				Name:     "高等数学B（下）",
+				Credit:   "5",
+				Teacher:  "江良平",
+				Date:     "2026年08月30日",
+				Time:     "08:00-10:00",
+				Location: "旗山东2-109",
+			},
+		}
+
+		assert.Equal(t, expected, BuildExamRoomInfo(courses))
+	})
 }
 
 func TestBuildExamRoomInfoYjsy(t *testing.T) {

@@ -107,7 +107,7 @@ func (s *CourseService) GetFriendCourse(req *course.GetFriendCourseRequest, logi
 			return nil, fmt.Errorf("service.GetFriendCourse: Get courses fail: %w", err)
 		}
 		if courses != nil {
-			return pack.BuildCourse(s.removeDuplicateCourses(courses)), nil
+			return s.removeDuplicateCourses(pack.BuildCourse(courses)), nil
 		}
 		// cache 命中却没有course数据 做出查找研究生课表的尝试
 		yjsyCourses, err := s.cache.Course.GetCoursesCacheYjsy(s.ctx, courseKey)

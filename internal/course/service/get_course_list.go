@@ -71,9 +71,8 @@ func (s *CourseService) GetCourseList(req *course.CourseListRequest, loginData *
 			if err != nil {
 				return nil, fmt.Errorf("service.GetCourseList: Get courses fail: %w", err)
 			}
-			courses = s.removeDuplicateCourses(courses)
 			return &CourseListResult{
-				Courses: pack.BuildCourse(courses),
+				Courses: s.removeDuplicateCourses(pack.BuildCourse(courses)),
 				Exams:   pack.BuildExamRoomInfo(courses),
 			}, nil
 		}
@@ -136,9 +135,8 @@ func (s *CourseService) GetCourseList(req *course.CourseListRequest, loginData *
 		return s.putTermToDatabase(stuId, pack.BuildTermOnDB(terms.Terms))
 	}})
 
-	courses = s.removeDuplicateCourses(courses)
 	return &CourseListResult{
-		Courses: pack.BuildCourse(courses),
+		Courses: s.removeDuplicateCourses(pack.BuildCourse(courses)),
 		Exams:   pack.BuildExamRoomInfo(courses),
 	}, nil
 }
@@ -358,9 +356,11 @@ func (s *CourseService) GetCourseListYjsy(req *course.CourseListRequest, loginDa
 }
 
 // removeDuplicateCourses 移除重复课程，只保留第一个出现的。
-func (s *CourseService) removeDuplicateCourses(courses []*jwch.Course) []*jwch.Course {
+// 如果某门课需要补考，教务处会复制出一个一模一样的课程，仅 examType 和考试信息不一样。
+// 因此课程信息需要去重，但是 pack.BuildExamRoomInfo 必须传入未去重的课程，否则会吞掉补考考场！
+func (s *CourseService) removeDuplicateCourses(courses []*kitexModel.Course) []*kitexModel.Course {
 	seen := make(map[string]struct{})
-	var result []*jwch.Course
+	var result []*kitexModel.Course
 
 	for _, c := range courses {
 		srIDs := make([]string, 0, len(c.ScheduleRules))
@@ -392,7 +392,7 @@ func (s *CourseService) getSemesterCourses(stuID string, term string, isGraduate
 		if err != nil {
 			return nil, fmt.Errorf("service.GetSemesterCourses: Get courses fail: %w", err)
 		}
-		return pack.BuildCourse(s.removeDuplicateCourses(courses)), nil
+		return s.removeDuplicateCourses(pack.BuildCourse(courses)), nil
 	}
 	// 从数据中获取课程表
 	var courses *model.UserCourse

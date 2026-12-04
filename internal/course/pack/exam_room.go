@@ -25,7 +25,7 @@ import (
 // noExamRoomData 与 jwch.GetExamRoom 保持一致，用于未安排考场的课程
 const noExamRoomData = "暂无考场数据"
 
-// BuildExamRoomInfo 从「学期选课」构建考场列表
+// BuildExamRoomInfo 从「学期选课」构建考场列表。必须传入未去重的课程
 func BuildExamRoomInfo(courses []*jwch.Course) []*model.ExamRoomInfo {
 	rooms := make([]*model.ExamRoomInfo, 0, len(courses))
 	for _, course := range courses {

@@ -207,6 +207,64 @@ func TestGetCourseList(t *testing.T) {
 			mockTermsReturn:   mockTerm,
 			mockCoursesReturn: append([]*jwch.Course{mockCourses[0]}, mockCourses...),
 			expectResult:      mockResult, // 仍为去重后的两门
+			expectExams:       append([]*model.ExamRoomInfo{mockExamResult[0]}, mockExamResult...),
+		},
+		{
+			name:            "retake exam is preserved when duplicate course is removed",
+			mockTermsReturn: mockTerm,
+			mockCoursesReturn: []*jwch.Course{
+				{
+					Name:          "高等数学B（下）",
+					Credits:       "5",
+					Teacher:       "江良平",
+					ExamType:      "正常考考试",
+					ScheduleRules: mockCourses[0].ScheduleRules,
+					ExamTime: &jwch.ExamTime{
+						Date:     "2026年07月04日",
+						Time:     "08:30-10:30",
+						Location: "铜盘A311",
+					},
+				},
+				{
+					Name:          "高等数学B（下）",
+					Credits:       "5",
+					Teacher:       "江良平",
+					ExamType:      "正常考考试补考",
+					ScheduleRules: mockCourses[0].ScheduleRules,
+					ExamTime: &jwch.ExamTime{
+						Date:     "2026年08月30日",
+						Time:     "08:00-10:00",
+						Location: "旗山东2-109",
+					},
+				},
+			},
+			expectResult: pack.BuildCourse([]*jwch.Course{
+				{
+					Name:          "高等数学B（下）",
+					Credits:       "5",
+					Teacher:       "江良平",
+					ExamType:      "正常考考试",
+					ScheduleRules: mockCourses[0].ScheduleRules,
+				},
+			}),
+			expectExams: []*model.ExamRoomInfo{
+				{
+					Name:     "高等数学B（下）",
+					Credit:   "5",
+					Teacher:  "江良平",
+					Date:     "2026年07月04日",
+					Time:     "08:30-10:30",
+					Location: "铜盘A311",
+				},
+				{
+					Name:     "高等数学B（下）",
+					Credit:   "5",
+					Teacher:  "江良平",
+					Date:     "2026年08月30日",
+					Time:     "08:00-10:00",
+					Location: "旗山东2-109",
+				},
+			},
 		},
 		{
 			name:              "exams are parsed from the semester course page",
