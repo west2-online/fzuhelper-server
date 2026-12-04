@@ -62,13 +62,13 @@ type AndroidChannelProperties struct {
 	ChannelActivity         string                 `json:"channel_activity"`
 	XiaoMiChannelID         string                 `json:"xiaomi_channel_id"`
 	XiaoMiExtraProperties   *XiaomiExtraProperties `json:"xiaomi_extra_properties,omitempty"`
-	VivoCategory            string                 `json:"vivo_category"`
 	OppoChannelID           string                 `json:"oppo_channel_id"`
 	OppoCategory            string                 `json:"oppo_category"`
 	OppoNotifyLevel         string                 `json:"oppo_notify_level"`
 	HuaweiChannelImportance string                 `json:"huawei_channel_importance"`
 	HuaweiChannelCategory   string                 `json:"huawei_channel_category"`
 	OppoPrivateMsgTemplate  OppoPrivateMsgTemplate `json:"oppo_private_msg_template"`
+	VivoPrivateMsgTemplate  VivoTemplateMsg        `json:"vivo_template_msg"`
 	LocalProperties         LocalProperties        `json:"local_properties"`
 }
 
@@ -116,6 +116,17 @@ type OppoPrivateTitleParameters struct {
 
 type OppoPrivateContentParameters struct {
 	Content string `json:"content"`
+}
+
+type VivoTemplateMsg struct {
+	TemplateID         string                  `json:"template_id"`
+	TemplateParameters *VivoTemplateParameters `json:"template_params"`
+}
+
+// 通用单变量模板，理论上不允许，但是过审了
+type VivoTemplateParameters struct {
+	Title   string `json:"keywords1"`
+	Content string `json:"keywords2"`
 }
 
 type LocalProperties struct {

@@ -35,6 +35,17 @@ struct FriendMaxNumInfo {
     1: required i64 max_num
 }
 
+// 账号注销申请。时间均为 Unix 毫秒，待处理记录没有处理时间。
+struct AccountDeletionRecord {
+    1: required i64 id
+    2: required string stu_id
+    3: required string status // pending、cancelled、completed
+    4: required i64 first_submitted_at
+    5: required i64 last_submitted_at
+    6: required i64 cooldown_ends_at
+    7: optional i64 resolved_at
+}
+
 // 空教室
 struct Classroom {
     1: required string build            // 空教室所在楼，例 西三
@@ -362,3 +373,13 @@ struct FeedbackListItem {
 }
 
 // ====== END OA ======
+
+// ====== MCP ======
+
+struct MCPAuth {
+    1: required string account
+    2: required string user_id
+    3: required string cookies
+}
+
+// ====== END MCP ======

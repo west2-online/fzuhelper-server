@@ -45,6 +45,15 @@ func Register(r *server.Hertz) {
 			_v1.GET("/downloadUrl", append(_getdownloadurlforandroidMw(), api.GetDownloadUrlForAndroid)...)
 			_v1.GET("/list", append(_listdirfilesforandroidMw(), api.ListDirFilesForAndroid)...)
 			{
+				_admin := _v1.Group("/admin", _adminMw()...)
+				_admin.GET("/account-deletion-requests", append(_listaccountdeletionrequestsMw(), api.ListAccountDeletionRequests)...)
+				_account_deletion_requests := _admin.Group("/account-deletion-requests", _account_deletion_requestsMw()...)
+				{
+					_id := _account_deletion_requests.Group("/:id", _idMw()...)
+					_id.POST("/complete", append(_completeaccountdeletionMw(), api.CompleteAccountDeletion)...)
+				}
+			}
+			{
 				_common := _v1.Group("/common", _commonMw()...)
 				_common.GET("/contributor", append(_getcontributorinfoMw(), api.GetContributorInfo)...)
 				_common.GET("/job-fair", append(_getjobfairMw(), api.GetJobFair)...)
@@ -169,6 +178,7 @@ func Register(r *server.Hertz) {
 			}
 			{
 				_user2 := _v1.Group("/user", _user2Mw()...)
+				_user2.POST("/account-deletion-requests", append(_submitaccountdeletionMw(), api.SubmitAccountDeletion)...)
 				_user2.POST("/validate-code", append(_validatecodeMw(), api.ValidateCode)...)
 				{
 					_friend0 := _user2.Group("/friend", _friend0Mw()...)

@@ -154,3 +154,43 @@ func ReorderFriendListRPC(ctx context.Context, req *user.ReorderFriendListReques
 	}
 	return nil
 }
+
+// Preserve User's error codes so callers can distinguish cooldown, cancellation and missing requests.
+func checkedUserResponse[T interface{ GetBase() *model.BaseResp }](resp T, err error) (T, error) {
+	if err != nil {
+		return resp, errno.InternalServiceError.WithError(err)
+	}
+	base := resp.GetBase()
+	if base == nil {
+		return resp, errno.InternalServiceError
+	}
+	if !utils.IsSuccess(base) {
+		return resp, errno.NewErrNo(base.Code, base.Msg)
+	}
+	return resp, nil
+}
+
+func SubmitAccountDeletionRPC(ctx context.Context, req *user.SubmitAccountDeletionRequest) (*model.AccountDeletionRecord, error) {
+	resp, err := checkedUserResponse(userClient.SubmitAccountDeletion(ctx, req))
+	if err != nil {
+		return nil, err
+	}
+	if resp.Record == nil {
+		return nil, errno.InternalServiceError
+	}
+	return resp.Record, nil
+}
+
+func CancelAccountDeletionOnLoginRPC(ctx context.Context, req *user.CancelAccountDeletionOnLoginRequest) error {
+	_, err := checkedUserResponse(userClient.CancelAccountDeletionOnLogin(ctx, req))
+	return err
+}
+
+func ListAccountDeletionRequestsRPC(ctx context.Context, req *user.ListAccountDeletionRequestsRequest) (*user.ListAccountDeletionRequestsResponse, error) {
+	return checkedUserResponse(userClient.ListAccountDeletionRequests(ctx, req))
+}
+
+func CompleteAccountDeletionRPC(ctx context.Context, req *user.CompleteAccountDeletionRequest) error {
+	_, err := checkedUserResponse(userClient.CompleteAccountDeletion(ctx, req))
+	return err
+}

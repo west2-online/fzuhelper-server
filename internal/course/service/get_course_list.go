@@ -24,6 +24,7 @@ import (
 	"strings"
 
 	"github.com/bytedance/sonic"
+	"go.uber.org/zap"
 
 	"github.com/west2-online/fzuhelper-server/internal/course/pack"
 	"github.com/west2-online/fzuhelper-server/kitex_gen/course"
@@ -34,6 +35,7 @@ import (
 	"github.com/west2-online/fzuhelper-server/pkg/constants"
 	"github.com/west2-online/fzuhelper-server/pkg/db/model"
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
+	"github.com/west2-online/fzuhelper-server/pkg/logger"
 	"github.com/west2-online/fzuhelper-server/pkg/taskqueue"
 	"github.com/west2-online/fzuhelper-server/pkg/umeng"
 	"github.com/west2-online/fzuhelper-server/pkg/utils"
@@ -240,6 +242,15 @@ func (s *CourseService) putExamToDatabase(stuId string, term string, rawCourses 
 			return createErr
 		}
 		if offering != nil {
+			logger.WithCtx(s.ctx).Info("service.putExamToDatabase: trigger exam notification",
+				zap.String("stu_id", stuId),
+				zap.String("term", term),
+				zap.String("exam", change.Exam.Name),
+				zap.String("teacher", change.Exam.Teacher),
+				zap.String("old_exam_time", change.OldExamTime),
+				zap.String("new_exam_time", change.Exam.ExamTime),
+				zap.String("tag", change.Tag),
+			)
 			claimed = append(claimed, change)
 		}
 	}
@@ -251,10 +262,15 @@ func (s *CourseService) putExamToDatabase(stuId string, term string, rawCourses 
 
 	for _, change := range claimed {
 		// 单个考试变化对应一个 dispatcher task，避免一批变化绕过 Umeng 限流。
-		_ = umeng.EnqueueAsync(func() error {
+		if ok := umeng.EnqueueAsync(func() error {
 			s.sendExamNotification(change)
 			return nil
-		})
+		}); !ok {
+			logger.WithCtx(s.ctx).Error("umeng async queue full, drop exam notification",
+				zap.String("exam", change.Exam.Name),
+				zap.String("tag", change.Tag),
+			)
+		}
 	}
 
 	return s.updateExamSnapshot(old.Id, examInfo, examInfoSHA256)

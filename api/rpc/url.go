@@ -19,6 +19,7 @@ package rpc
 import (
 	"context"
 
+	"github.com/west2-online/fzuhelper-server/config"
 	"github.com/west2-online/fzuhelper-server/kitex_gen/version"
 	"github.com/west2-online/fzuhelper-server/pkg/base/client"
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
@@ -58,16 +59,22 @@ func UploadVersionRPC(ctx context.Context, req *version.UploadRequest) (err erro
 	return nil
 }
 
-func UploadParamsRPC(ctx context.Context, req *version.UploadParamsRequest) (*string, *string, error) {
+func UploadParamsRPC(ctx context.Context, req *version.UploadParamsRequest) (policy, authorization, region string, err error) {
 	resp, err := versionClient.UploadParams(ctx, req)
 	if err != nil {
 		logger.WithCtx(ctx).Errorf("UploadParamsRPC: RPC called failed: %v", err.Error())
-		return nil, nil, errno.InternalServiceError.WithMessage(err.Error())
+		return "", "", "", errno.InternalServiceError.WithMessage(err.Error())
+	}
+	if resp == nil || resp.Base == nil {
+		return "", "", "", errno.InternalServiceError.WithMessage("UploadParamsRPC: missing response status")
 	}
 	if !utils.IsSuccess(resp.Base) {
-		return nil, nil, errno.NewErrNo(resp.Base.Code, resp.Base.Msg)
+		return "", "", "", errno.NewErrNo(resp.Base.Code, resp.Base.Msg)
 	}
-	return resp.Policy, resp.Authorization, nil
+	if !resp.IsSetPolicy() || !resp.IsSetAuthorization() {
+		return "", "", "", errno.InternalServiceError.WithMessage("UploadParamsRPC: missing policy or authorization")
+	}
+	return resp.GetPolicy(), resp.GetAuthorization(), config.CosUpload.Region, nil
 }
 
 func DownloadReleaseApkRPC(ctx context.Context, req *version.DownloadReleaseApkRequest) (*string, error) {

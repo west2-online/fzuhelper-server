@@ -94,15 +94,12 @@ func UploadParams(ctx context.Context, c *app.RequestContext) {
 	}
 
 	resp := new(api.UploadParamsResponse)
-	policy, auth, err := rpc.UploadParamsRPC(ctx, &version.UploadParamsRequest{Password: req.Password})
+	resp.Policy, resp.Authorization, resp.Region, err = rpc.UploadParamsRPC(ctx, &version.UploadParamsRequest{Password: req.Password})
 	if err != nil {
 		pack.RespError(c, err)
 		return
 	}
-	resp.Base = pack.BuildSuccessBase()
-	resp.Policy = policy
-	resp.Authorization = auth
-	c.JSON(consts.StatusOK, resp)
+	pack.RespData(c, resp)
 }
 
 // DownloadReleaseApk .

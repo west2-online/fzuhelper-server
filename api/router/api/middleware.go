@@ -660,3 +660,35 @@ func _getjobfairMw() []app.HandlerFunc {
 	// your code...
 	return nil
 }
+
+func _adminMw() []app.HandlerFunc {
+	// your code...
+	return nil
+}
+
+func _account_deletion_requestsMw() []app.HandlerFunc {
+	// your code...
+	return nil
+}
+
+func _listaccountdeletionrequestsMw() []app.HandlerFunc {
+	// your code...
+	return nil
+}
+
+func _idMw() []app.HandlerFunc {
+	// your code...
+	return nil
+}
+
+func _completeaccountdeletionMw() []app.HandlerFunc {
+	// your code...
+	return nil
+}
+
+func _submitaccountdeletionMw() []app.HandlerFunc {
+	return []app.HandlerFunc{
+		mw.Auth(),
+		mw.GetHeaderParams(),
+	}
+}

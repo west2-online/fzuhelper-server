@@ -161,6 +161,10 @@ type oppo struct {
 	} `mapstructure:"private_msg_template"`
 }
 
+type vivo struct {
+	TemplateID string `mapstructure:"template_id"`
+}
+
 type huawei struct {
 	ChannelImportance string `mapstructure:"channel_importance"`
 	ChannelCategory   string `mapstructure:"channel_category"`
@@ -186,7 +190,7 @@ type XiaomiNotice map[string]XiaomiNoticeTemplate
 type vendors struct {
 	ChannelActivity string          `mapstructure:"channel_activity"`
 	XiaomiNotice    XiaomiNotice    `mapstructure:"xiaomi_notice"`
-	VivoCategory    string          `mapstructure:"vivo_category"`
+	Vivo            vivo            `mapstructure:"vivo"`
 	Oppo            oppo            `mapstructure:"oppo"`
 	Huawei          huawei          `mapstructure:"huawei"`
 	Harmony         harmonyVendor   `mapstructure:"harmony"`

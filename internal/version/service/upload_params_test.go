@@ -28,10 +28,13 @@ import (
 )
 
 func TestUploadParams(t *testing.T) {
+	mockPolicy := map[string]any{"key": "apk/test.apk"}
+	const mockKeyTime = "100;200"
+
 	type testCase struct {
 		name                string                       // 测试用例名称
 		mockCheckPwd        bool                         // 模拟 CheckPwd 的返回值
-		mockPolicy          string                       // 模拟 GetPolicy 的返回值
+		mockEncodedPolicy   string                       // 模拟 SignStr 返回的 Base64 policy
 		mockAuthorization   string                       // 模拟 SignStr 的返回值
 		request             *version.UploadParamsRequest // 请求参数
 		expectPolicy        string                       // 期望的 policy 返回值
@@ -44,7 +47,7 @@ func TestUploadParams(t *testing.T) {
 		{
 			name:              "ValidPassword",
 			mockCheckPwd:      true,
-			mockPolicy:        "mockPolicy",
+			mockEncodedPolicy: "mockPolicy",
 			mockAuthorization: "mockAuthorization",
 			request: &version.UploadParamsRequest{
 				Password: "validpassword",
@@ -56,7 +59,7 @@ func TestUploadParams(t *testing.T) {
 		{
 			name:              "InvalidPassword",
 			mockCheckPwd:      false,
-			mockPolicy:        "",
+			mockEncodedPolicy: "",
 			mockAuthorization: "",
 			request: &version.UploadParamsRequest{
 				Password: "invalidpassword",
@@ -75,10 +78,14 @@ func TestUploadParams(t *testing.T) {
 			mockey.Mock(utils.CheckPwd).Return(tc.mockCheckPwd).Build()
 
 			// Mock cos.GetPolicy 方法
-			mockey.Mock(cos.GetPolicy).Return(tc.mockPolicy).Build()
+			mockey.Mock(cos.GetPolicy).Return(mockPolicy, mockKeyTime).Build()
 
 			// Mock cos.SignStr 方法
-			mockey.Mock(cos.SignStr).Return(tc.mockAuthorization).Build()
+			mockey.Mock(cos.SignStr).To(func(policy map[string]any, keyTime string) (string, string, error) {
+				assert.Equal(t, mockPolicy, policy)
+				assert.Equal(t, mockKeyTime, keyTime)
+				return tc.mockEncodedPolicy, tc.mockAuthorization, nil
+			}).Build()
 
 			// 初始化 UrlService 实例
 			versionService := &VersionService{}

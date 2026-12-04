@@ -67,9 +67,10 @@ func courseExamTag(exam CourseExamInfo) string {
 }
 
 type courseExamChange struct {
-	ExamHash string
-	Tag      string
-	Exam     CourseExamInfo
+	ExamHash    string
+	Tag         string
+	Exam        CourseExamInfo
+	OldExamTime string
 }
 
 func buildCourseExamChanges(term string, oldExams, newExams []CourseExamInfo) []courseExamChange {
@@ -123,9 +124,10 @@ func newCourseExamChange(term string, oldExam, newExam CourseExamInfo) courseExa
 		newExam.ExamTime,
 	}, "|"))
 	return courseExamChange{
-		ExamHash: examHash,
-		Tag:      courseExamTag(newExam),
-		Exam:     newExam,
+		ExamHash:    examHash,
+		Tag:         courseExamTag(newExam),
+		Exam:        newExam,
+		OldExamTime: oldExam.ExamTime,
 	}
 }
 
