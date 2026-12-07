@@ -24,3 +24,32 @@ storage:
       path: /var/tempo/wal
     local:
       path: /var/tempo/blocks
+
+metrics_generator:
+  registry:
+    external_labels:
+      source: tempo
+  storage:
+    path: /var/tempo/generator/wal
+    remote_write:
+      - url: http://fzuhelper-prometheus:9090/api/v1/write
+        send_exemplars: true
+  processor:
+    span_metrics:
+      dimensions:
+        - http.method
+        - http.status_code
+        - http.route
+        - biz.code
+        - rpc.service
+        - rpc.method
+    service_graphs:
+      dimensions:
+        - http.method
+        - http.status_code
+
+overrides:
+  defaults:
+    metrics_generator:
+      processors: [span-metrics, service-graphs]
+      max_active_series: 100000

@@ -22,7 +22,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/stretchr/testify/assert"
+	"go.opentelemetry.io/otel/attribute"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+
+	"github.com/west2-online/fzuhelper-server/pkg/errno"
 )
 
 func TestBuildRequestEvent(t *testing.T) {
@@ -319,6 +325,61 @@ func TestMonitorAlertCooldownAndRecover(t *testing.T) {
 			monitor.checkRoute(tc.firstCheck.Add(2*time.Minute), "/api/foo", tc.stat)
 			_, ok := monitor.alerts["/api/foo"]
 			assert.False(t, ok)
+		})
+	}
+}
+
+func TestRecordBizCodeOnSpan(t *testing.T) {
+	exporter := tracetest.NewInMemoryExporter()
+	tp := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
+	defer func() { _ = tp.Shutdown(context.Background()) }()
+	tracer := tp.Tracer("test")
+
+	prev := apiMonitorInstance
+	apiMonitorInstance = nil // verify span attribute is recorded even when in-memory monitor is disabled
+	defer func() { apiMonitorInstance = prev }()
+
+	cases := []struct {
+		name     string
+		body     string
+		panic    bool
+		expected int64
+	}{
+		{
+			name:     "success maps to 0",
+			body:     `{"code":"10000","message":"ok"}`,
+			expected: 0,
+		},
+		{
+			name:     "biz error records code",
+			body:     `{"code":"40001","message":"biz error"}`,
+			expected: 40001,
+		},
+		{
+			name:     "panic records internal error",
+			panic:    true,
+			expected: errno.InternalServiceErrorCode,
+		},
+	}
+
+	mw := APIMonitorMiddleware()
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			exporter.Reset()
+			ctx, span := tracer.Start(context.Background(), "GET /api/test")
+			rc := app.NewContext(0)
+			if tc.panic {
+				MarkAPIMonitorPanic(ctx, rc)
+			} else {
+				rc.Response.SetBodyString(tc.body)
+				mw(ctx, rc)
+			}
+			span.End()
+
+			spans := exporter.GetSpans()
+			if assert.Len(t, spans, 1) {
+				assert.Contains(t, spans[0].Attributes, attribute.Int64("biz.code", tc.expected))
+			}
 		})
 	}
 }
