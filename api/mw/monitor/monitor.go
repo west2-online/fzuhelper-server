@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/cloudwego/hertz/pkg/app"
+	"go.opentelemetry.io/otel/attribute"
 	oteltrace "go.opentelemetry.io/otel/trace"
 
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
@@ -100,11 +101,6 @@ func StartAPIMonitor(cfg MonitorConfig) func(context.Context) {
 
 func APIMonitorMiddleware() app.HandlerFunc {
 	return func(ctx context.Context, c *app.RequestContext) {
-		if apiMonitorInstance == nil || !apiMonitorInstance.enabled() {
-			c.Next(ctx)
-			return
-		}
-
 		c.Next(ctx)
 
 		now := time.Now()
@@ -114,8 +110,23 @@ func APIMonitorMiddleware() app.HandlerFunc {
 			getTraceIDFromContext(ctx),
 			now,
 		)
+		recordBizCodeOnSpan(ctx, event.errorCode)
+
+		if apiMonitorInstance == nil || !apiMonitorInstance.enabled() {
+			return
+		}
 		apiMonitorInstance.record(event)
 	}
+}
+
+// recordBizCodeOnSpan 复用 monitor 中间件对响应体中真实业务 code 的解析结果，
+// 将其作为 biz.code 属性打到当前 HTTP 网关的 OTel Span 上，便于 Tempo 统计真实业务错误率
+func recordBizCodeOnSpan(ctx context.Context, code int64) {
+	span := oteltrace.SpanFromContext(ctx)
+	if !span.IsRecording() {
+		return
+	}
+	span.SetAttributes(attribute.Int64("biz.code", code))
 }
 
 func getTraceIDFromContext(ctx context.Context) string {
@@ -135,6 +146,7 @@ func routeName(c *app.RequestContext) string {
 
 // MarkAPIMonitorPanic 在 panic 恢复时记录一条错误事件，供滑动窗口统计。
 func MarkAPIMonitorPanic(ctx context.Context, c *app.RequestContext) {
+	recordBizCodeOnSpan(ctx, errno.InternalServiceErrorCode)
 	if apiMonitorInstance == nil || !apiMonitorInstance.enabled() {
 		return
 	}

@@ -40,6 +40,7 @@ metrics_generator:
         - http.method
         - http.status_code
         - http.route
+        - biz.code
         - rpc.service
         - rpc.method
     service_graphs:
