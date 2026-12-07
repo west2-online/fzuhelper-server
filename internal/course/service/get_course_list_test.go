@@ -57,6 +57,8 @@ func TestGetCourseList(t *testing.T) {
 		cacheTermsList       []string
 		term                 string
 		isRefresh            *bool
+		expectExams          []*model.ExamRoomInfo
+		cacheCourses         []*jwch.Course
 	}
 
 	mockTerm := &jwch.Term{
@@ -107,6 +109,33 @@ func TestGetCourseList(t *testing.T) {
 	}
 
 	mockResult := pack.BuildCourse(mockCourses)
+	mockExamResult := []*model.ExamRoomInfo{
+		{Name: "Mathematics", Credit: "3.0", Teacher: "Prof. John", Location: "暂无考场数据"},
+		{Name: "Physics", Credit: "3.0", Teacher: "Prof. Smith", Location: "暂无考场数据"},
+	}
+
+	examCourses := []*jwch.Course{
+		{
+			Name:    "College English",
+			Credits: "2.0",
+			Teacher: "Prof. Wang",
+			ExamTime: &jwch.ExamTime{
+				Date:     "2026年06月26日",
+				Time:     "14:00-18:00",
+				Location: "旗山东3-106",
+			},
+		},
+	}
+	examResult := []*model.ExamRoomInfo{
+		{
+			Name:     "College English",
+			Credit:   "2.0",
+			Teacher:  "Prof. Wang",
+			Date:     "2026年06月26日",
+			Time:     "14:00-18:00",
+			Location: "旗山东3-106",
+		},
+	}
 
 	// Test cases
 	testCases := []testCase{
@@ -178,6 +207,79 @@ func TestGetCourseList(t *testing.T) {
 			mockTermsReturn:   mockTerm,
 			mockCoursesReturn: append([]*jwch.Course{mockCourses[0]}, mockCourses...),
 			expectResult:      mockResult, // 仍为去重后的两门
+			expectExams:       append([]*model.ExamRoomInfo{mockExamResult[0]}, mockExamResult...),
+		},
+		{
+			name:            "retake exam is preserved when duplicate course is removed",
+			mockTermsReturn: mockTerm,
+			mockCoursesReturn: []*jwch.Course{
+				{
+					Name:          "高等数学B（下）",
+					Credits:       "5",
+					Teacher:       "江良平",
+					ExamType:      "正常考考试",
+					ScheduleRules: mockCourses[0].ScheduleRules,
+					ExamTime: &jwch.ExamTime{
+						Date:     "2026年07月04日",
+						Time:     "08:30-10:30",
+						Location: "铜盘A311",
+					},
+				},
+				{
+					Name:          "高等数学B（下）",
+					Credits:       "5",
+					Teacher:       "江良平",
+					ExamType:      "正常考考试补考",
+					ScheduleRules: mockCourses[0].ScheduleRules,
+					ExamTime: &jwch.ExamTime{
+						Date:     "2026年08月30日",
+						Time:     "08:00-10:00",
+						Location: "旗山东2-109",
+					},
+				},
+			},
+			expectResult: pack.BuildCourse([]*jwch.Course{
+				{
+					Name:          "高等数学B（下）",
+					Credits:       "5",
+					Teacher:       "江良平",
+					ExamType:      "正常考考试",
+					ScheduleRules: mockCourses[0].ScheduleRules,
+				},
+			}),
+			expectExams: []*model.ExamRoomInfo{
+				{
+					Name:     "高等数学B（下）",
+					Credit:   "5",
+					Teacher:  "江良平",
+					Date:     "2026年07月04日",
+					Time:     "08:30-10:30",
+					Location: "铜盘A311",
+				},
+				{
+					Name:     "高等数学B（下）",
+					Credit:   "5",
+					Teacher:  "江良平",
+					Date:     "2026年08月30日",
+					Time:     "08:00-10:00",
+					Location: "旗山东2-109",
+				},
+			},
+		},
+		{
+			name:              "exams are parsed from the semester course page",
+			mockTermsReturn:   mockTerm,
+			mockCoursesReturn: examCourses,
+			expectResult:      pack.BuildCourse(examCourses),
+			expectExams:       examResult,
+		},
+		{
+			name:           "exams are parsed from cached courses",
+			cacheExist:     true,
+			cacheTermsList: mockTerm.Terms,
+			cacheCourses:   examCourses,
+			expectResult:   pack.BuildCourse(examCourses),
+			expectExams:    examResult,
 		},
 	}
 
@@ -210,7 +312,14 @@ func TestGetCourseList(t *testing.T) {
 					},
 				).Build()
 
-				mockey.Mock((*coursecache.CacheCourse).GetCoursesCache).Return(mockCourses, tc.cacheCoursesGetError).Build()
+				mockey.Mock((*coursecache.CacheCourse).GetCoursesCache).To(
+					func(ctx context.Context, key string) ([]*jwch.Course, error) {
+						if tc.cacheCourses != nil {
+							return tc.cacheCourses, tc.cacheCoursesGetError
+						}
+						return mockCourses, tc.cacheCoursesGetError
+					},
+				).Build()
 			} else {
 				mockey.Mock((*coursecache.CacheCourse).GetTermsCache).Return(nil, assert.AnError).Build()
 			}
@@ -237,7 +346,12 @@ func TestGetCourseList(t *testing.T) {
 				assert.ErrorContains(t, err, tc.expectError)
 			} else {
 				assert.NoError(t, err)
-				assert.Equal(t, tc.expectResult, result)
+				assert.Equal(t, tc.expectResult, result.Courses)
+				expectExams := tc.expectExams
+				if expectExams == nil {
+					expectExams = mockExamResult
+				}
+				assert.Equal(t, expectExams, result.Exams)
 			}
 		})
 	}
@@ -258,6 +372,8 @@ func TestGetCourseListYjsy(t *testing.T) {
 		cacheTermsList       []string
 		term                 string
 		isRefresh            *bool
+		expectExams          []*model.ExamRoomInfo
+		cacheCourses         []*yjsy.Course
 	}
 
 	mockTerm := &yjsy.Term{
@@ -302,6 +418,33 @@ func TestGetCourseListYjsy(t *testing.T) {
 	}
 
 	mockResult := pack.BuildCourseYjsy(mockCourses)
+	mockExamResult := []*model.ExamRoomInfo{
+		{Name: "Mathematics", Teacher: "Prof. John"},
+		{Name: "Physics", Teacher: "Prof. Smith"},
+	}
+
+	examCourses := []*yjsy.Course{
+		{
+			Name:    "Numerical Analysis",
+			Credits: "2.0",
+			Teacher: "Prof. Wang",
+			ExamTime: &yjsy.ExamTime{
+				Date:     "2023/11/18",
+				Time:     "09:00-11:00",
+				Location: "旗山校区_西3-501",
+			},
+		},
+	}
+	examResult := []*model.ExamRoomInfo{
+		{
+			Name:     "Numerical Analysis",
+			Credit:   "2.0",
+			Teacher:  "Prof. Wang",
+			Date:     "2023/11/18",
+			Time:     "09:00-11:00",
+			Location: "旗山校区_西3-501",
+		},
+	}
 
 	// Test cases
 	testCases := []testCase{
@@ -359,6 +502,21 @@ func TestGetCourseListYjsy(t *testing.T) {
 			expectResult:      mockResult,
 			isRefresh:         func() *bool { b := true; return &b }(),
 		},
+		{
+			name:              "Yjsy exams are parsed from the semester course page",
+			mockTermsReturn:   mockTerm,
+			mockCoursesReturn: examCourses,
+			expectResult:      pack.BuildCourseYjsy(examCourses),
+			expectExams:       examResult,
+		},
+		{
+			name:           "Yjsy exams are parsed from cached courses",
+			cacheExist:     true,
+			cacheTermsList: mockTerm.Terms,
+			cacheCourses:   examCourses,
+			expectResult:   pack.BuildCourseYjsy(examCourses),
+			expectExams:    examResult,
+		},
 	}
 
 	mockLoginData := &model.LoginData{
@@ -390,7 +548,14 @@ func TestGetCourseListYjsy(t *testing.T) {
 					},
 				).Build()
 
-				mockey.Mock((*coursecache.CacheCourse).GetCoursesCacheYjsy).Return(mockCourses, tc.cacheCoursesGetError).Build()
+				mockey.Mock((*coursecache.CacheCourse).GetCoursesCacheYjsy).To(
+					func(ctx context.Context, key string) ([]*yjsy.Course, error) {
+						if tc.cacheCourses != nil {
+							return tc.cacheCourses, tc.cacheCoursesGetError
+						}
+						return mockCourses, tc.cacheCoursesGetError
+					},
+				).Build()
 			} else {
 				mockey.Mock((*coursecache.CacheCourse).GetTermsCache).Return(nil, assert.AnError).Build()
 			}
@@ -414,7 +579,12 @@ func TestGetCourseListYjsy(t *testing.T) {
 				assert.ErrorContains(t, err, tc.expectError)
 			} else {
 				assert.NoError(t, err)
-				assert.Equal(t, tc.expectResult, result)
+				assert.Equal(t, tc.expectResult, result.Courses)
+				expectExams := tc.expectExams
+				if expectExams == nil {
+					expectExams = mockExamResult
+				}
+				assert.Equal(t, expectExams, result.Exams)
 			}
 		})
 	}
