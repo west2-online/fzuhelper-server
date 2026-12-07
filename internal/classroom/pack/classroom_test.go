@@ -57,14 +57,29 @@ func TestBuildUsageRooms(t *testing.T) {
 }
 
 func TestBuildUsageRoomsPreservesClassroomMetadata(t *testing.T) {
-	for _, tc := range []struct{ location, campus, build string }{
-		{"旗山东2-100", "旗山校区", "东2"},
-		{"旗山公语-101", "旗山校区", "东1"},
-		{"旗山中-101", "旗山校区", "中楼"},
-		{"晋江A102", "晋江校区", "晋江校区"},
-	} {
+	type testCase struct {
+		location string
+		campus   string
+		building string
+		build    string
+	}
+	tests := []testCase{
+		{location: "旗山东2-100", campus: "旗山校区", building: "公共教学楼东2", build: "东2"},
+		{location: "旗山公语-101", campus: "旗山校区", building: "公共教学楼东1", build: "东1"},
+		{location: "旗山中-101", campus: "旗山校区", building: "公共教学楼中楼", build: "中楼"},
+		{location: "铜盘A109", campus: "铜盘校区", building: "A楼", build: "A楼"},
+		{location: "铜盘B105", campus: "铜盘校区", building: "B楼", build: "B楼"},
+		{location: "铜盘田径场1", campus: "铜盘校区", building: "铜盘田径场", build: "田径"},
+		{location: "铜盘C101", campus: "铜盘校区", building: "未知楼", build: "铜盘校区"},
+		{location: "晋江A102", campus: "晋江校区", building: "A区", build: "A区"},
+		{location: "晋江B101", campus: "晋江校区", building: "B区", build: "B区"},
+		{location: "晋江田径场1", campus: "晋江校区", building: "田径场", build: "田径"},
+		{location: "晋江A102", campus: "晋江校区", build: "晋江校区"},
+		{location: "怡山北301", campus: "怡山校区", building: "北楼", build: "怡山校区"},
+	}
+	for _, tc := range tests {
 		rooms := BuildUsageRooms([]*jwch.ClassroomUsageRoom{{
-			Location: tc.location, Capacity: "123", Type: "多媒体",
+			Building: tc.building, Location: tc.location, Capacity: "123", Type: "多媒体",
 		}}, tc.campus)
 		require.Len(t, rooms, 1)
 		assert.Equal(t, tc.build, rooms[0].Build)
