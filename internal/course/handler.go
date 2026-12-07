@@ -54,6 +54,16 @@ func (s *CourseServiceImpl) GetCourseList(ctx context.Context, req *course.Cours
 	}
 	stuId := metainfoContext.ExtractIDFromLoginData(loginData)
 	isGraduate := utils.IsGraduate(loginData.Id)
+	// 客户端对研究生仍传教务处格式学期，统一转换为研究生学期
+	if isGraduate && utils.IsJwchTerm(req.Term) {
+		yjsTerm, transErr := utils.TransformSemester(req.Term)
+		if transErr != nil {
+			logger.WithCtx(ctx).Errorf("Course.GetCourseList: TransformSemester failed: %v", transErr)
+			resp.Base = base.BuildBaseResp(fmt.Errorf("Course.GetCourseList: Invalid term: %w", transErr))
+			return resp, nil
+		}
+		req.Term = yjsTerm
+	}
 	isRefresh := req.IsRefresh != nil && *req.IsRefresh
 	key := singleflight.Key(constants.SingleflightCourseListPrefix, stuId, req.Term, isGraduate, isRefresh)
 
