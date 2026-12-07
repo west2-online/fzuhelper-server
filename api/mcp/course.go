@@ -68,29 +68,34 @@ func GetDateTool() mcpgoserver.ServerTool {
 	}
 }
 
+func resolveCourseTerm(ctx context.Context, userID, term string) (string, error) {
+	// 如果没有指定学期，获取当前学期
+	if term == "" {
+		locateDate, locateErr := rpc.GetLocateDateRPC(ctx, course.NewGetLocateDateRequest())
+		if locateErr != nil {
+			return "", fmt.Errorf("failed to determine default term: %w", locateErr)
+		}
+		if locateDate == nil || locateDate.Year == "" || locateDate.Term == "" {
+			return "", errors.New("failed to determine default term: locate date is empty")
+		}
+		term = locateDate.Year + locateDate.Term
+	}
+
+	if utils.IsGraduate(userID) && utils.IsJwchTerm(term) {
+		yjsTerm, transErr := utils.TransformSemester(term)
+		if transErr != nil {
+			return "", fmt.Errorf("failed to transform semester: %w", transErr)
+		}
+		term = yjsTerm
+	}
+	return term, nil
+}
+
 func handleGetCourse(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	return WithAuth(ctx, request, func(ctx context.Context, auth *AuthParams) (*mcp.CallToolResult, error) {
-		term := request.GetString("term", "")
-
-		// 如果没有指定学期，获取当前学期
-		if term == "" {
-			locateDate, locateErr := rpc.GetLocateDateRPC(ctx, course.NewGetLocateDateRequest())
-			if locateErr != nil {
-				return nil, fmt.Errorf("failed to determine default term: %w", locateErr)
-			}
-			if locateDate == nil || locateDate.Year == "" || locateDate.Term == "" {
-				return nil, errors.New("failed to determine default term: locate date is empty")
-			}
-			term = locateDate.Year + locateDate.Term
-		}
-
-		// 为研究生转换学期格式：本科生格式 202501 -> 研究生格式 2025-2026-1
-		if utils.IsGraduate(auth.UserID) && len(term) == 6 {
-			yjsTerm, transErr := utils.TransformSemester(term)
-			if transErr != nil {
-				return nil, fmt.Errorf("failed to transform semester: %w", transErr)
-			}
-			term = yjsTerm
+		term, err := resolveCourseTerm(ctx, auth.UserID, request.GetString("term", ""))
+		if err != nil {
+			return nil, err
 		}
 
 		courseList, err := rpc.GetCourseListRPC(ctx, &course.CourseListRequest{

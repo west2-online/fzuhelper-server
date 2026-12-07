@@ -18,8 +18,6 @@ package mcp
 
 import (
 	"context"
-	"errors"
-	"fmt"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	mcpgoserver "github.com/mark3labs/mcp-go/server"
@@ -41,7 +39,7 @@ func GetExamRoomTool() mcpgoserver.ServerTool {
 				mcp.Description(
 					"Academic term code in the form yyyymm. "+
 						"Examples: 202401 means 2024 Autumn term, 202402 means 2025 Spring term. "+
-						"Optional: defaults to current term",
+						"Optional: defaults to current term.",
 				)),
 		),
 		Handler: handleGetExamRoom,
@@ -49,18 +47,10 @@ func GetExamRoomTool() mcpgoserver.ServerTool {
 }
 
 func handleGetExamRoom(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	return WithAuth(ctx, request, func(ctx context.Context, _ *AuthParams) (*mcp.CallToolResult, error) {
-		term := request.GetString("term", "")
-
-		if term == "" {
-			locateDate, err := rpc.GetLocateDateRPC(ctx, course.NewGetLocateDateRequest())
-			if err != nil {
-				return nil, fmt.Errorf("failed to determine default term: %w", err)
-			}
-			if locateDate == nil || locateDate.Year == "" || locateDate.Term == "" {
-				return nil, errors.New("failed to determine default term: locate date is empty")
-			}
-			term = locateDate.Year + locateDate.Term
+	return WithAuth(ctx, request, func(ctx context.Context, auth *AuthParams) (*mcp.CallToolResult, error) {
+		term, err := resolveCourseTerm(ctx, auth.UserID, request.GetString("term", ""))
+		if err != nil {
+			return nil, err
 		}
 
 		res, err := rpc.GetCourseListRPC(ctx, &course.CourseListRequest{
