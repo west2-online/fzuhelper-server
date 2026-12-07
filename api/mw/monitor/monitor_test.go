@@ -24,10 +24,11 @@ import (
 
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/stretchr/testify/assert"
-	"github.com/west2-online/fzuhelper-server/pkg/errno"
 	"go.opentelemetry.io/otel/attribute"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+
+	"github.com/west2-online/fzuhelper-server/pkg/errno"
 )
 
 func TestBuildRequestEvent(t *testing.T) {
