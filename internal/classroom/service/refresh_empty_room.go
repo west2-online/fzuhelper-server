@@ -28,6 +28,7 @@ import (
 	"github.com/west2-online/fzuhelper-server/pkg/logger"
 	"github.com/west2-online/fzuhelper-server/pkg/utils"
 	"github.com/west2-online/jwch"
+	jwchConstants "github.com/west2-online/jwch/constants"
 )
 
 const (
@@ -103,6 +104,9 @@ func (s *ClassroomService) refreshEmptyRoomDate(stu *jwch.Student, date string, 
 }
 
 func (s *ClassroomService) loadBuildings(stu *jwch.Student, campus string) ([]string, error) {
+	if campus == "旗山校区" {
+		return jwchConstants.BuildingArray, nil
+	}
 	var lastErr error
 	for attempt := 0; attempt < attempts; attempt++ {
 		if attempt > 0 {

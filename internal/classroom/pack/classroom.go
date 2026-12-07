@@ -27,10 +27,6 @@ import (
 func BuildUsageRooms(rooms []*jwch.ClassroomUsageRoom, campus string) []*model.Classroom {
 	result := make([]*model.Classroom, 0, len(rooms))
 	for _, room := range rooms {
-		build := campus
-		if strings.Contains(campus, "旗山") {
-			build = location2Build(room.Location)
-		}
 		occupancies := make([]*model.ClassroomOccupancy, 0, len(room.Occupancies))
 		for _, occupancy := range room.Occupancies {
 			occupancies = append(occupancies, &model.ClassroomOccupancy{
@@ -40,7 +36,7 @@ func BuildUsageRooms(rooms []*jwch.ClassroomUsageRoom, campus string) []*model.C
 			})
 		}
 		result = append(result, &model.Classroom{
-			Build: build, Location: room.Location, Capacity: room.Capacity, Type: room.Type,
+			Build: location2Build(room, campus), Location: room.Location, Capacity: room.Capacity, Type: room.Type,
 			Occupancies: occupancies, FreeRanges: BuildFreeRanges(occupancies),
 		})
 	}
@@ -71,12 +67,35 @@ func BuildFreeRanges(occupancies []*model.ClassroomOccupancy) []*model.Classroom
 	return ranges
 }
 
-func location2Build(location string) string {
-	runes := []rune(location)
-	if strings.Contains(location, "公语") {
-		return "东1"
-	} else if strings.Contains(location, "中") {
-		return "中楼"
+func location2Build(room *jwch.ClassroomUsageRoom, campus string) string {
+	switch campus {
+	case "旗山校区":
+		if strings.Contains(room.Location, "公语") {
+			return "东1"
+		}
+		if strings.Contains(room.Location, "中") {
+			return "中楼"
+		}
+		return string([]rune(room.Location)[2:4])
+	case "铜盘校区":
+		switch room.Building {
+		case "A楼", "B楼":
+			return room.Building
+		case "铜盘田径场":
+			return "田径"
+		default:
+			return campus
+		}
+	case "晋江校区":
+		switch room.Building {
+		case "A区", "B区":
+			return room.Building
+		case "田径场":
+			return "田径"
+		default:
+			return campus
+		}
+	default:
+		return campus
 	}
-	return string(runes[2:4])
 }

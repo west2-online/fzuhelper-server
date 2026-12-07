@@ -36,6 +36,7 @@ import (
 	"github.com/west2-online/fzuhelper-server/pkg/constants"
 	"github.com/west2-online/fzuhelper-server/pkg/utils"
 	"github.com/west2-online/jwch"
+	jwchConstants "github.com/west2-online/jwch/constants"
 )
 
 type sourceState struct {
@@ -81,7 +82,8 @@ func fixtures(t *testing.T) (*sourceState, *cacheState, *ClassroomService) {
 		for _, building := range req.Buildings {
 			key := req.Date + req.Campus + building
 			s.calls[key]++
-			if s.allFail || (s.failBuilding && building == "楼B" && (s.calls[key] == 1 || s.alwaysFail)) {
+			isTargetFailed := building == "楼B" || building == "公共教学楼东2"
+			if s.allFail || (s.failBuilding && isTargetFailed && (s.calls[key] == 1 || s.alwaysFail)) {
 				if s.topLevelError {
 					return nil, errors.New("page unavailable")
 				}
@@ -120,21 +122,20 @@ func fixtures(t *testing.T) (*sourceState, *cacheState, *ClassroomService) {
 func TestRefreshEmptyRoomDateRetriesOnlyFailedBuildings(t *testing.T) {
 	source, cache, runner := fixtures(t)
 	runner.refreshEmptyRoomDate(jwch.NewStudent(), "2026-10-17", []string{"旗山校区", "铜盘校区"})
-	require.Equal(t, map[string]int{"旗山校区": 1, "铜盘校区": 1}, source.lists)
-	// 两个校区先分别批量查询，全部完成后才补抓各自失败的楼B。
+	require.Equal(t, map[string]int{"铜盘校区": 1}, source.lists)
+	// 两个校区先分别批量查询，全部完成后才补抓各自失败的楼。
 	require.Len(t, source.requests, 4)
-	for _, req := range source.requests[:2] {
-		require.Equal(t, "2026-10-17", req.Date)
-		require.Equal(t, []string{"楼A", "楼B", "楼C"}, req.Buildings)
-	}
-	for _, req := range source.requests[2:] {
-		require.Equal(t, []string{"楼B"}, req.Buildings)
-		require.Equal(t, "202601", req.Term)
-	}
+	require.Equal(t, "2026-10-17", source.requests[0].Date)
+	require.Equal(t, jwchConstants.BuildingArray, source.requests[0].Buildings)
+	require.Equal(t, "2026-10-17", source.requests[1].Date)
+	require.Equal(t, []string{"楼A", "楼B", "楼C"}, source.requests[1].Buildings)
+	require.Equal(t, []string{"公共教学楼东2"}, source.requests[2].Buildings)
+	require.Equal(t, "202601", source.requests[2].Term)
+	require.Equal(t, []string{"楼B"}, source.requests[3].Buildings)
+	require.Equal(t, "202601", source.requests[3].Term)
 	require.Len(t, cache.days, 2)
-	for _, rooms := range cache.days {
-		require.Len(t, rooms, 3)
-	}
+	require.Len(t, cache.days["classroom:availability:2026-10-17:旗山校区"], len(jwchConstants.BuildingArray))
+	require.Len(t, cache.days["classroom:availability:2026-10-17:铜盘校区"], 3)
 }
 
 func TestRefreshEmptyRoomDateEmptyCampus(t *testing.T) {
@@ -163,8 +164,8 @@ func TestRefreshEmptyRoomDateMarksPersistentFailure(t *testing.T) {
 func TestRefreshEmptyRoomDateRetriesBuildingList(t *testing.T) {
 	source, cache, runner := fixtures(t)
 	source.failList = true
-	runner.refreshEmptyRoomDate(jwch.NewStudent(), "2026-10-17", []string{"旗山校区", "铜盘校区"})
-	require.Equal(t, map[string]int{"旗山校区": 2, "铜盘校区": 2}, source.lists)
+	runner.refreshEmptyRoomDate(jwch.NewStudent(), "2026-10-17", []string{"晋江校区", "铜盘校区"})
+	require.Equal(t, map[string]int{"晋江校区": 2, "铜盘校区": 2}, source.lists)
 	require.Len(t, cache.days, 2)
 }
 
@@ -174,11 +175,11 @@ func TestRefreshEmptyRoomDateUpstreamFailure(t *testing.T) {
 			source, cache, runner := fixtures(t)
 			source.listAlwaysFails = listFailure
 			source.allFail = !listFailure
-			runner.refreshEmptyRoomDate(jwch.NewStudent(), "2026-10-17", []string{"旗山校区"})
+			runner.refreshEmptyRoomDate(jwch.NewStudent(), "2026-10-17", []string{"铜盘校区"})
 			require.Empty(t, cache.days)
-			require.True(t, cache.failures["classroom:availability:2026-10-17:旗山校区"])
+			require.True(t, cache.failures["classroom:availability:2026-10-17:铜盘校区"])
 			if listFailure {
-				require.Equal(t, 2, source.lists["旗山校区"])
+				require.Equal(t, 2, source.lists["铜盘校区"])
 				require.Empty(t, source.requests)
 			} else {
 				require.Len(t, source.requests, 2)
@@ -196,12 +197,12 @@ func TestRefreshEmptyRoomDateRetriesPageFailure(t *testing.T) {
 			source, cache, runner := fixtures(t)
 			source.topLevelError = true
 			source.alwaysFail = persistent
-			runner.refreshEmptyRoomDate(jwch.NewStudent(), "2026-10-17", []string{"旗山校区"})
+			runner.refreshEmptyRoomDate(jwch.NewStudent(), "2026-10-17", []string{"铜盘校区"})
 			require.Len(t, source.requests, 2)
 			for _, req := range source.requests {
 				require.Equal(t, []string{"楼A", "楼B", "楼C"}, req.Buildings)
 			}
-			key := "classroom:availability:2026-10-17:旗山校区"
+			key := "classroom:availability:2026-10-17:铜盘校区"
 			if persistent {
 				require.Empty(t, cache.days)
 				require.True(t, cache.failures[key])
@@ -231,9 +232,9 @@ func TestRefreshEmptyRoomDateFailureMarkerWriteDoesNotStopBatch(t *testing.T) {
 			source.listAlwaysFails = listFailure
 			source.alwaysFail = !listFailure
 			cache.failureErr = assert.AnError
-			runner.refreshEmptyRoomDate(jwch.NewStudent(), "2026-11-13", []string{"旗山校区", "铜盘校区"})
+			runner.refreshEmptyRoomDate(jwch.NewStudent(), "2026-11-13", []string{"晋江校区", "铜盘校区"})
 			require.Equal(t, 2, cache.failureWrites)
-			require.Contains(t, source.lists, "旗山校区")
+			require.Contains(t, source.lists, "晋江校区")
 			require.Contains(t, source.lists, "铜盘校区")
 		})
 	}

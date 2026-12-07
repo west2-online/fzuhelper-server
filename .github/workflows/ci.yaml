@@ -76,9 +76,12 @@ jobs:
           go-version: '1.26'
           cache: false
       - name: Install dependencies
-        run: go mod tidy
+        run: |
+          go mod tidy
+          go install gotest.tools/gotestsum@latest
       - name: Run tests
-        run: make test # 使用我们自己的测试命令
+        run: |
+          make test
       - name: Check the number of changed lines
         run:
           | # 比较基础提交和最新提交的差别，新增代码行数不超过 10 行则不需要检查

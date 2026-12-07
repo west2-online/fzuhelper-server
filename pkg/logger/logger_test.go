@@ -19,8 +19,9 @@ package logger
 import (
 	"encoding/json"
 	"fmt"
-	"io"
 	"os"
+	"runtime"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -33,17 +34,26 @@ import (
 	"github.com/west2-online/fzuhelper-server/pkg/constants"
 )
 
-var (
-	targetDir = "."
-	service   = "svc"
-)
+var service = "svc"
+
+func closeLogFiles() {
+	for _, handler := range []*atomic.Value{&logFileHandler, &stdErrFileHandler} {
+		if f, ok := handler.Load().(*os.File); ok && f != nil {
+			runtime.SetFinalizer(f, nil)
+			_ = f.Close()
+		}
+	}
+}
 
 func Test_updateLogger(t *testing.T) {
+	dir := t.TempDir()
+	defer closeLogFiles()
+
 	now := time.Now()
 	date := now.Format("2006-01-02")
 
 	PatchConvey("Test updateLogger", t, func() {
-		Mock(getCurrentDirectory).Return(targetDir, nil).Build()
+		Mock(getCurrentDirectory).Return(dir, nil).Build()
 		Mock(time.Now).Return(now).Build()
 		control.updateLogger(service)
 		infoMsg := "info"
@@ -52,16 +62,11 @@ func Test_updateLogger(t *testing.T) {
 		Error(errorMsg)
 
 		PatchConvey("Try open file and read all", func() {
-			logPath := fmt.Sprintf(constants.LogFilePathTemplate, targetDir, constants.LogFilePath, date, service)
-			stderrPath := fmt.Sprintf(constants.ErrorLogFilePathTemplate, targetDir, constants.LogFilePath, date, service)
-			logFile, err := os.Open(logPath)
+			logPath := fmt.Sprintf(constants.LogFilePathTemplate, dir, constants.LogFilePath, date, service)
+			stderrPath := fmt.Sprintf(constants.ErrorLogFilePathTemplate, dir, constants.LogFilePath, date, service)
+			infoLogB, err := os.ReadFile(logPath)
 			So(err, ShouldBeNil)
-			errFile, err := os.Open(stderrPath)
-			So(err, ShouldBeNil)
-
-			infoLogB, err := io.ReadAll(logFile)
-			So(err, ShouldBeNil)
-			errorLogB, err := io.ReadAll(errFile)
+			errorLogB, err := os.ReadFile(stderrPath)
 			So(err, ShouldBeNil)
 
 			PatchConvey("Check result", func() {
@@ -84,41 +89,43 @@ func Test_updateLogger(t *testing.T) {
 				So(infoResult.Source, ShouldEqual, "app-svc")
 				So(errorResult.Source, ShouldEqual, "app-svc")
 			})
-
-			PatchConvey("Release resource", func() {
-				So(logFile.Close(), ShouldBeNil)
-				So(errFile.Close(), ShouldBeNil)
-				So(os.Remove(logPath), ShouldBeNil)
-				So(os.Remove(stderrPath), ShouldBeNil)
-				So(os.Remove(fmt.Sprintf("%s/%s/%s", targetDir, constants.LogFilePath, date)), ShouldBeNil)
-				_ = os.Remove(fmt.Sprintf("%s/%s", targetDir, constants.LogFilePath))
-			})
 		})
 	})
 }
 
 func Test_scheduleUpdateLogger(t *testing.T) {
-	now := time.Now().Truncate(24 * time.Hour).Add(23 * time.Hour).Add(59 * time.Minute).Add(59 * time.Second)
+	dir := t.TempDir()
+	defer closeLogFiles()
+
+	now := time.Date(2026, 12, 7, 23, 59, 59, 0, time.UTC)
 	date := now.Format("2006-01-02")
-	logPath := fmt.Sprintf(constants.LogFilePathTemplate, targetDir, constants.LogFilePath, date, service)
-	stderrPath := fmt.Sprintf(constants.ErrorLogFilePathTemplate, targetDir, constants.LogFilePath, date, service)
+	logPath := fmt.Sprintf(constants.LogFilePathTemplate, dir, constants.LogFilePath, date, service)
+	stderrPath := fmt.Sprintf(constants.ErrorLogFilePathTemplate, dir, constants.LogFilePath, date, service)
 
 	PatchConvey("Test scheduleUpdateLogger", t, func() {
-		Mock(getCurrentDirectory).Return(targetDir, nil).Build()
-		Mock(time.Now).Return(now).Build()
-		control.scheduleUpdateLogger("svc")
+		updated := make(chan struct{})
+		var sleepCount atomic.Int32
 
-		time.Sleep(3 * time.Second) // waiting for update logger
+		control.done.Store(false)
+		Mock(getCurrentDirectory).Return(dir, nil).Build()
+		Mock(time.Now).Return(now).Build()
+		Mock(time.Sleep).To(func(_ time.Duration) {
+			if sleepCount.Add(1) == 1 {
+				return
+			}
+			close(updated)
+			runtime.Goexit()
+		}).Build()
+
+		control.scheduleUpdateLogger("svc")
+		<-updated
 
 		So(logFileHandler.Load(), ShouldNotBeNil)
 		So(stdErrFileHandler.Load(), ShouldNotBeNil)
-
-		PatchConvey("Release resource", func() {
-			So(os.Remove(logPath), ShouldBeNil)
-			So(os.Remove(stderrPath), ShouldBeNil)
-			So(os.Remove(fmt.Sprintf("%s/%s/%s", targetDir, constants.LogFilePath, date)), ShouldBeNil)
-			_ = os.Remove(fmt.Sprintf("%s/%s", targetDir, constants.LogFilePath))
-		})
+		_, logErr := os.Stat(logPath)
+		So(logErr, ShouldBeNil)
+		_, stderrErr := os.Stat(stderrPath)
+		So(stderrErr, ShouldBeNil)
 	})
 }
 
