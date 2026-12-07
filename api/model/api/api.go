@@ -3106,9 +3106,9 @@ func (p *UploadParamsRequest) String() string {
 }
 
 type UploadParamsResponse struct {
-	Base          *model.BaseResp `thrift:"base,1,optional" form:"base" json:"base,omitempty" query:"base"`
-	Policy        *string         `thrift:"policy,2,optional" form:"policy" json:"policy,omitempty" query:"policy"`
-	Authorization *string         `thrift:"authorization,3,optional" form:"authorization" json:"authorization,omitempty" query:"authorization"`
+	Policy        string `thrift:"policy,1" form:"policy" json:"policy" query:"policy"`
+	Authorization string `thrift:"authorization,2" form:"authorization" json:"authorization" query:"authorization"`
+	Region        string `thrift:"region,3" form:"region" json:"region" query:"region"`
 }
 
 func NewUploadParamsResponse() *UploadParamsResponse {
@@ -3118,43 +3118,16 @@ func NewUploadParamsResponse() *UploadParamsResponse {
 func (p *UploadParamsResponse) InitDefault() {
 }
 
-var UploadParamsResponse_Base_DEFAULT *model.BaseResp
-
-func (p *UploadParamsResponse) GetBase() (v *model.BaseResp) {
-	if !p.IsSetBase() {
-		return UploadParamsResponse_Base_DEFAULT
-	}
-	return p.Base
-}
-
-var UploadParamsResponse_Policy_DEFAULT string
-
 func (p *UploadParamsResponse) GetPolicy() (v string) {
-	if !p.IsSetPolicy() {
-		return UploadParamsResponse_Policy_DEFAULT
-	}
-	return *p.Policy
+	return p.Policy
 }
-
-var UploadParamsResponse_Authorization_DEFAULT string
 
 func (p *UploadParamsResponse) GetAuthorization() (v string) {
-	if !p.IsSetAuthorization() {
-		return UploadParamsResponse_Authorization_DEFAULT
-	}
-	return *p.Authorization
+	return p.Authorization
 }
 
-func (p *UploadParamsResponse) IsSetBase() bool {
-	return p.Base != nil
-}
-
-func (p *UploadParamsResponse) IsSetPolicy() bool {
-	return p.Policy != nil
-}
-
-func (p *UploadParamsResponse) IsSetAuthorization() bool {
-	return p.Authorization != nil
+func (p *UploadParamsResponse) GetRegion() (v string) {
+	return p.Region
 }
 
 func (p *UploadParamsResponse) String() string {
