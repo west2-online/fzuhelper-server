@@ -31,6 +31,7 @@ import (
 
 	"github.com/west2-online/fzuhelper-server/api/rpc"
 	"github.com/west2-online/fzuhelper-server/kitex_gen/classroom"
+	"github.com/west2-online/fzuhelper-server/kitex_gen/course"
 	"github.com/west2-online/fzuhelper-server/kitex_gen/model"
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
 )
@@ -161,11 +162,13 @@ func TestGetExamRoomInfo(t *testing.T) {
 	defer mockey.UnPatchAll()
 	for _, tc := range testCases {
 		mockey.PatchConvey(tc.name, t, func() {
-			mockey.Mock(rpc.GetExamRoomInfoRPC).To(func(ctx context.Context, req *classroom.ExamRoomInfoRequest) ([]*model.ExamRoomInfo, error) {
+			mockey.Mock(rpc.GetCourseListRPC).To(func(ctx context.Context, req *course.CourseListRequest) (*course.CourseListResponse, error) {
 				if tc.mockRPCError != nil {
 					return nil, tc.mockRPCError
 				}
-				return []*model.ExamRoomInfo{}, nil
+				return &course.CourseListResponse{
+					Exams: []*model.ExamRoomInfo{},
+				}, nil
 			}).Build()
 
 			res := ut.PerformRequest(router, consts.MethodGet, tc.url, nil)

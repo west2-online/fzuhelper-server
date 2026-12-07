@@ -27,7 +27,7 @@ import (
 	"github.com/west2-online/fzuhelper-server/api/pack"
 	"github.com/west2-online/fzuhelper-server/api/rpc"
 	"github.com/west2-online/fzuhelper-server/kitex_gen/classroom"
-	"github.com/west2-online/fzuhelper-server/kitex_gen/model"
+	"github.com/west2-online/fzuhelper-server/kitex_gen/course"
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
 )
 
@@ -67,8 +67,7 @@ func GetExamRoomInfo(ctx context.Context, c *app.RequestContext) {
 		pack.RespError(c, errno.ParamError.WithError(err))
 		return
 	}
-	var rooms []*model.ExamRoomInfo
-	rooms, err = rpc.GetExamRoomInfoRPC(ctx, &classroom.ExamRoomInfoRequest{
+	res, err := rpc.GetCourseListRPC(ctx, &course.CourseListRequest{
 		Term: req.Term,
 	})
 	if err != nil {
@@ -76,7 +75,7 @@ func GetExamRoomInfo(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 	resp := new(api.ExamRoomInfoResponse)
-	resp.ExamRoomInfos = pack.BuildExamRoomInfo(rooms)
+	resp.ExamRoomInfos = pack.BuildExamRoomInfo(res.Exams)
 	pack.RespList(c, resp.ExamRoomInfos)
 }
 
