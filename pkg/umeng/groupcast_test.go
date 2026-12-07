@@ -18,6 +18,11 @@ package umeng
 
 import (
 	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/bytedance/mockey"
@@ -59,19 +64,19 @@ func TestPushByType(t *testing.T) {
 			).Build()
 			defer androidPatch.UnPatch()
 
-			iosCalled := false
+			var iosPushType string
 			iosPatch := mockey.Mock(SendIOSGroupcast).To(
-				func(title, subtitle, body, tag, description, deeplink string) error {
-					iosCalled = true
+				func(pushType, title, subtitle, body, tag, description, deeplink string) error {
+					iosPushType = pushType
 					return tt.iosErr
 				},
 			).Build()
 			defer iosPatch.UnPatch()
 
-			harmonyCalled := false
+			var harmonyPushType string
 			harmonyPatch := mockey.Mock(SendHarmonyGroupcast).To(
-				func(title, text, tag, description, deeplink string) error {
-					harmonyCalled = true
+				func(pushType, title, text, tag, description, deeplink string) error {
+					harmonyPushType = pushType
 					return tt.harmonyErr
 				},
 			).Build()
@@ -81,8 +86,8 @@ func TestPushByType(t *testing.T) {
 			PushByType(tt.pushType, "title", "text", []string{"text"}, "ticker", "tag", "description", "deeplink")
 
 			assert.Equal(t, tt.pushType, androidPushType)
-			assert.True(t, iosCalled)
-			assert.True(t, harmonyCalled)
+			assert.Equal(t, tt.pushType, iosPushType)
+			assert.Equal(t, tt.pushType, harmonyPushType)
 		})
 	}
 }
@@ -238,6 +243,10 @@ func TestGetXiaomiNoticeProperties(t *testing.T) {
 			name:     "unknown push type",
 			pushType: "unknown",
 		},
+		{
+			name:     "empty keywords fallback",
+			pushType: constants.UmengPushTypeScore,
+		},
 	}
 
 	for _, tt := range tests {
@@ -264,4 +273,107 @@ func TestGetXiaomiNoticeProperties(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestSendGroupcast(t *testing.T) {
+	tests := []struct {
+		name        string
+		message     any
+		doFn        func(*http.Client, *http.Request) (*http.Response, error)
+		wantErrPart string
+	}{
+		{
+			name:    "accepted",
+			message: map[string]string{"type": "groupcast"},
+			doFn: func(c *http.Client, _ *http.Request) (*http.Response, error) {
+				assert.Equal(t, constants.UmengRequestTimeout, c.Timeout)
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Body:       io.NopCloser(strings.NewReader(`{"ret":"SUCCESS","data":{"task_id":"task-1","msg_id":"msg-1"}}`)),
+				}, nil
+			},
+		},
+		{
+			name:    "rejected by umeng",
+			message: map[string]string{"type": "groupcast"},
+			doFn: func(_ *http.Client, _ *http.Request) (*http.Response, error) {
+				return &http.Response{
+					StatusCode: http.StatusBadRequest,
+					Body:       io.NopCloser(strings.NewReader(`{"ret":"FAIL","data":{"error_code":"2004","error_msg":"invalid sign"}}`)),
+				}, nil
+			},
+			wantErrPart: "groupcast rejected",
+		},
+		{
+			name:    "invalid json response",
+			message: map[string]string{"type": "groupcast"},
+			doFn: func(_ *http.Client, _ *http.Request) (*http.Response, error) {
+				return &http.Response{
+					StatusCode: http.StatusBadGateway,
+					Body:       io.NopCloser(strings.NewReader("bad gateway")),
+				}, nil
+			},
+			wantErrPart: "failed to decode response",
+		},
+		{
+			name:    "http request failed",
+			message: map[string]string{"type": "groupcast"},
+			doFn: func(_ *http.Client, _ *http.Request) (*http.Response, error) {
+				return nil, errors.New("timeout")
+			},
+			wantErrPart: "failed to send request",
+		},
+		{
+			name:        "marshal json failed",
+			message:     make(chan int),
+			wantErrPart: "failed to marshal JSON",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.doFn != nil {
+				patch := mockey.Mock((*http.Client).Do).To(tt.doFn).Build()
+				defer patch.UnPatch()
+			}
+
+			err := sendGroupcast(platformAndroid, constants.UmengPushTypeScore, "tag-1", "secret", tt.message)
+			if tt.wantErrPart == "" {
+				assert.NoError(t, err)
+				return
+			}
+			assert.ErrorContains(t, err, tt.wantErrPart)
+		})
+	}
+}
+
+func TestSendGroupcastWrappers(t *testing.T) {
+	oldUmeng, oldVendors := config.Umeng, config.Vendors
+	t.Cleanup(func() {
+		config.Umeng, config.Vendors = oldUmeng, oldVendors
+	})
+	umengVal := reflect.ValueOf(&config.Umeng).Elem()
+	umengVal.Set(reflect.New(umengVal.Type().Elem()))
+	vendorsVal := reflect.ValueOf(&config.Vendors).Elem()
+	vendorsVal.Set(reflect.New(vendorsVal.Type().Elem()))
+
+	var gotPlatforms []string
+	var gotPushTypes []string
+	var gotTags []string
+	patch := mockey.Mock(sendGroupcast).To(func(platform, pushType, tag, _ string, _ any) error {
+		gotPlatforms = append(gotPlatforms, platform)
+		gotPushTypes = append(gotPushTypes, pushType)
+		gotTags = append(gotTags, tag)
+		return nil
+	}).Build()
+	defer patch.UnPatch()
+
+	assert.NoError(t, SendAndroidGroupcastWithGoApp(constants.UmengPushTypeScore, "t", "x", "", "tag-a", "d", "dl", []string{"math"}))
+	assert.NoError(t, SendAndroidGroupcastWithUrl("t", "x", "", "https://example.com", "tag-u", "d"))
+	assert.NoError(t, SendIOSGroupcast(constants.UmengPushTypeExam, "t", "", "x", "tag-i", "d", "dl"))
+	assert.NoError(t, SendHarmonyGroupcast(constants.UmengPushTypeTeaching, "t", "x", "tag-h", "d", "dl"))
+
+	assert.Equal(t, []string{platformAndroid, platformAndroid, platformIOS, platformHarmony}, gotPlatforms)
+	assert.Equal(t, []string{constants.UmengPushTypeScore, "", constants.UmengPushTypeExam, constants.UmengPushTypeTeaching}, gotPushTypes)
+	assert.Equal(t, []string{"tag-a", "tag-u", "tag-i", "tag-h"}, gotTags)
 }

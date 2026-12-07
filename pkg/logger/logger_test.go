@@ -26,7 +26,9 @@ import (
 
 	. "github.com/bytedance/mockey"
 	. "github.com/smartystreets/goconvey/convey"
+	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
+	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/west2-online/fzuhelper-server/pkg/constants"
 )
@@ -127,5 +129,21 @@ func Test_parseLevel(t *testing.T) {
 		So(parseLevel("Info"), ShouldEqual, zapcore.InfoLevel)
 		So(parseLevel("Info"), ShouldEqual, zapcore.InfoLevel)
 		So(parseLevel(""), ShouldEqual, zapcore.InfoLevel)
+	})
+}
+
+func Test_controlLoggerDebugf(t *testing.T) {
+	Convey("Test controlLogger.debugf logs at debug level", t, func() {
+		core, logs := observer.New(zapcore.DebugLevel)
+		cl := &controlLogger{
+			logger: &logger{zap.New(core)},
+		}
+
+		cl.debugf("hello %s", "world")
+
+		entries := logs.All()
+		So(entries, ShouldHaveLength, 1)
+		So(entries[0].Level, ShouldEqual, zapcore.DebugLevel)
+		So(entries[0].Message, ShouldEqual, "hello world")
 	})
 }

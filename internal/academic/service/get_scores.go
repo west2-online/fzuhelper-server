@@ -18,9 +18,11 @@ package service
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/bytedance/sonic"
+	"go.uber.org/zap"
 
 	loginmodel "github.com/west2-online/fzuhelper-server/kitex_gen/model"
 	"github.com/west2-online/fzuhelper-server/pkg/base"
@@ -147,66 +149,76 @@ func (s *AcademicService) handleScoreChange(stuID string, scores []*jwch.Mark) (
 		return err
 	}
 	// 反转 oldScores 和 t.scores，方便判断是新课程还是成绩更新
-	reverseScores := func(scores []*jwch.Mark) {
-		for i := 0; i < len(scores)/2; i++ {
-			scores[i], scores[len(scores)-1-i] = scores[len(scores)-1-i], scores[i]
-		}
-	}
-	// 反转两个切片
-	reverseScores(scores)
-	reverseScores(oldScores)
+	slices.Reverse(scores)
+	slices.Reverse(oldScores)
 	// 循环比较新旧成绩数据
 	for i := range scores {
 		// 如果下标更大，表示已经遍历到新增课程，结束循环
 		if i >= len(oldScores) {
 			break
 		}
-
-		if scores[i].Score != oldScores[i].Score {
-			// 尝试获取课程信息
-			courseHash := utils.GenerateCourseHash(scores[i].Name, scores[i].Semester, scores[i].Teacher,
-				scores[i].ElectiveType, scores[i].Classroom)
-			existingCourse, err := s.db.Academic.GetCourseByHash(s.ctx, courseHash)
-			if err != nil {
-				return err
-			}
-			// 课程信息不存在，说明还未发过通知
-			if existingCourse == nil {
-				// md5 作为tag
-				tag := utils.MD5(strings.Join([]string{
-					scores[i].Name, scores[i].Semester, scores[i].Teacher,
-					scores[i].ElectiveType, scores[i].Classroom,
-				}, "|"))
-				if ok := umeng.EnqueueAsync(func() error {
-					s.sendNotifications(scores[i].Name, tag)
-					return nil
-				}); !ok {
-					logger.WithCtx(s.ctx).Errorf("umeng async queue full, drop score notification, tag:%v", tag)
-				}
-				// 写入课程信息，代表发送过通知
-				_, err = s.db.Academic.CreateCourseOffering(s.ctx, &model.CourseOffering{
-					Name:         scores[i].Name,
-					Term:         scores[i].Semester,
-					Teacher:      scores[i].Teacher,
-					ElectiveType: scores[i].ElectiveType,
-					Classroom:    scores[i].Classroom,
-					CourseHash:   courseHash,
-				})
-				if err != nil {
-					return err
-				}
-			}
+		if scores[i].Score == oldScores[i].Score {
+			continue
+		}
+		// 特殊成绩跳过推送
+		if slices.Contains([]string{
+			"录入中", "成绩只录一遍", "免修", "缺考",
+		}, scores[i].Score) {
+			continue
+		}
+		// 尝试获取课程信息
+		courseHash := utils.GenerateCourseHash(scores[i].Name, scores[i].Semester, scores[i].Teacher,
+			scores[i].ElectiveType, scores[i].Classroom)
+		existingCourse, err := s.db.Academic.GetCourseByHash(s.ctx, courseHash)
+		if err != nil {
+			return err
+		}
+		// 课程信息已存在，说明已经发过通知
+		if existingCourse != nil {
+			continue
+		}
+		// md5 作为tag
+		tag := utils.MD5(strings.Join([]string{
+			scores[i].Name, scores[i].Semester, scores[i].Teacher,
+			scores[i].ElectiveType, scores[i].Classroom,
+		}, "|"))
+		logger.WithCtx(s.ctx).Info("service.handleScoreChange: trigger score notification",
+			zap.String("stu_id", stuID),
+			zap.String("course", scores[i].Name),
+			zap.String("term", scores[i].Semester),
+			zap.String("teacher", scores[i].Teacher),
+			zap.String("old_score", oldScores[i].Score),
+			zap.String("new_score", scores[i].Score),
+			zap.String("tag", tag),
+		)
+		if ok := umeng.EnqueueAsync(func() error {
+			s.sendNotifications(scores[i].Name, tag)
+			return nil
+		}); !ok {
+			logger.WithCtx(s.ctx).Error("umeng async queue full, drop score notification",
+				zap.String("course", scores[i].Name),
+				zap.String("tag", tag),
+			)
+		}
+		// 写入课程信息，代表发送过通知
+		_, err = s.db.Academic.CreateCourseOffering(s.ctx, &model.CourseOffering{
+			Name:         scores[i].Name,
+			Term:         scores[i].Semester,
+			Teacher:      scores[i].Teacher,
+			ElectiveType: scores[i].ElectiveType,
+			Classroom:    scores[i].Classroom,
+			CourseHash:   courseHash,
+		})
+		if err != nil {
+			return err
 		}
 	}
 	return nil
 }
 
 func (s *AcademicService) sendNotifications(courseName, tag string) {
-	// 这个函数由于放在 task queue 上跑，所以 logger 没有加 crx，防止把 trace 语义弄脏
 	title := "成绩更新啦"
 	text := courseName + "成绩已更新"
 	description := fmt.Sprintf("成绩更新%v", tag[:12])
 	umeng.PushByType(constants.UmengPushTypeScore, title, text, []string{courseName}, "", tag, description, constants.UmengGradeDeeplink)
-
-	logger.Infof("task queue: send notice to app, tag:%v", tag)
 }

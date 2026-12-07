@@ -24,6 +24,7 @@ const (
 	UmengRateLimitDelay    = 1 * time.Minute                     // 用于在发送通知中等待，防止被友盟限流
 	UmengAsyncQueueSize    = 500                                 // 异步发送通知的队列大小
 	UmengDailyLimit        = 500                                 // 每日最大请求数
+	UmengRequestTimeout    = 30 * time.Second                    // 单次推送请求超时，避免请求挂起阻塞整个发送队列
 )
 
 // Tag

@@ -186,13 +186,15 @@ func TestCourseServiceSendExamNotification(t *testing.T) {
 				},
 			).Build()
 			mockey.Mock(umeng.SendIOSGroupcast).To(
-				func(title, subtitle, body, tag, description, deeplink string) error {
+				func(pushType, title, subtitle, body, tag, description, deeplink string) error {
+					assert.Equal(t, constants.UmengPushTypeExam, pushType)
 					assert.Equal(t, "fzuhelper://exam-room", deeplink)
 					return tt.iosErr
 				},
 			).Build()
 			mockey.Mock(umeng.SendHarmonyGroupcast).To(
-				func(title, text, tag, description, deeplink string) error {
+				func(pushType, title, text, tag, description, deeplink string) error {
+					assert.Equal(t, constants.UmengPushTypeExam, pushType)
 					assert.Equal(t, "fzuhelper://exam-room", deeplink)
 					return nil
 				},

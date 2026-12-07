@@ -27,7 +27,6 @@ func (s *VersionService) UploadParams(req *version.UploadParamsRequest) (string,
 	if !utils.CheckPwd(req.Password) {
 		return "", "", buildAuthFailedError()
 	}
-	policy := cos.GetPolicy()
-	authorization := cos.SignStr(policy)
-	return policy, authorization, nil
+	policy, keyTime := cos.GetPolicy()
+	return cos.SignStr(policy, keyTime)
 }
