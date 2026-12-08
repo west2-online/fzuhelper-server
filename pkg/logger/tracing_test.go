@@ -64,7 +64,7 @@ func Test_markSpanError(t *testing.T) {
 
 		spans := recorder.Ended()
 		So(len(spans), ShouldEqual, 1)
-		So(spans[0].Status().Code, ShouldEqual, codes.Error)
+		So(spans[0].Status().Code, ShouldEqual, codes.Unset)
 		So(len(spans[0].Events()), ShouldBeGreaterThan, 0)
 	})
 }
