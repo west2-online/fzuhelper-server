@@ -24,11 +24,11 @@ import (
 	"github.com/west2-online/jwch"
 )
 
-// CourseExamInfo stores the internal exam snapshot extracted from a course.
 type CourseExamInfo struct {
 	Name     string `json:"name"`
 	Teacher  string `json:"teacher"`
 	Credit   string `json:"credit"`
+	ExamType string `json:"exam_type"`
 	ExamTime string `json:"exam_time"`
 }
 
@@ -36,14 +36,15 @@ func buildCourseExamInfo(courses []*jwch.Course) []CourseExamInfo {
 	// 从选课接口结果中提取考试快照；没有考试时间的课程不参与考试通知。
 	exams := make([]CourseExamInfo, 0, len(courses))
 	for _, course := range courses {
-		if course == nil || strings.TrimSpace(course.RawExamTime) == "" {
+		if course == nil || course.RawExamTime == "" {
 			continue
 		}
 		exams = append(exams, CourseExamInfo{
 			Name:     course.Name,
 			Teacher:  course.Teacher,
 			Credit:   course.Credits,
-			ExamTime: strings.TrimSpace(course.RawExamTime),
+			ExamType: course.ExamType,
+			ExamTime: course.RawExamTime,
 		})
 	}
 
@@ -59,16 +60,21 @@ func buildCourseExamInfo(courses []*jwch.Course) []CourseExamInfo {
 }
 
 func courseExamIdentity(exam CourseExamInfo) string {
-	return strings.Join([]string{exam.Name, exam.Teacher, exam.Credit}, "|")
+	return strings.Join([]string{exam.Name, exam.Teacher, exam.Credit, exam.ExamType}, "|")
 }
 
 func courseExamTag(exam CourseExamInfo) string {
 	return utils.MD5(courseExamIdentity(exam))
 }
 
+func courseExamOldTag(exam CourseExamInfo) string {
+	return utils.MD5(strings.Join([]string{exam.Name, exam.Teacher, exam.Credit}, "|"))
+}
+
 type courseExamChange struct {
 	ExamHash    string
 	Tag         string
+	OldTag      string
 	Exam        CourseExamInfo
 	OldExamTime string
 }
@@ -120,12 +126,19 @@ func newCourseExamChange(term string, oldExam, newExam CourseExamInfo) courseExa
 		term,
 		newExam.Teacher,
 		newExam.Credit,
+		newExam.ExamType,
 		oldExam.ExamTime,
 		newExam.ExamTime,
 	}, "|"))
+	// 兼容旧客户端
+	oldTag := ""
+	if newExam.ExamType == "正常考考试" {
+		oldTag = courseExamOldTag(newExam)
+	}
 	return courseExamChange{
 		ExamHash:    examHash,
 		Tag:         courseExamTag(newExam),
+		OldTag:      oldTag,
 		Exam:        newExam,
 		OldExamTime: oldExam.ExamTime,
 	}

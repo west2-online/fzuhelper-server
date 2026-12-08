@@ -104,7 +104,7 @@ func (s *CourseService) GetCourseList(req *course.CourseListRequest, loginData *
 		if err := s.putCourseToDatabase(stuId, req.Term, originalCourses); err != nil {
 			return err
 		}
-		return s.putExamToDatabase(stuId, req.Term, courses)
+		return s.syncExamSnapshot(stuId, req.Term, courses)
 	}})
 
 	adjustCourses, err := s.GetAutoAdjustCourseList(req.Term)
@@ -186,19 +186,17 @@ func (s *CourseService) putCourseToDatabase(stuId string, term string, courses [
 	return nil
 }
 
-func (s *CourseService) putExamToDatabase(stuId string, term string, rawCourses []*jwch.Course) error {
-	// 考试通知与成绩通知保持一致：先抢占全局去重记录，再按单个变化异步发送。
-	// 推送失败和队列满都按尽力而为处理，不阻塞考试快照更新。
+func (s *CourseService) syncExamSnapshot(stuId string, term string, rawCourses []*jwch.Course) error {
 	exams := buildCourseExamInfo(rawCourses)
 	examInfo, err := utils.JSONEncode(exams)
 	if err != nil {
 		return errno.Errorf(errno.InternalJSONErrorCode,
-			"service.putExamToDatabase: encode exam info failed: %v", err)
+			"service.syncExamSnapshot: encode exam info failed: %v", err)
 	}
 	examInfoSHA256, err := courseExamInfoHash(exams)
 	if err != nil {
 		return errno.Errorf(errno.InternalJSONErrorCode,
-			"service.putExamToDatabase: hash exam info failed: %v", err)
+			"service.syncExamSnapshot: hash exam info failed: %v", err)
 	}
 
 	old, err := s.db.Course.GetUserTermCourseByStuIdAndTerm(s.ctx, stuId, term)
@@ -216,7 +214,7 @@ func (s *CourseService) putExamToDatabase(stuId string, term string, rawCourses 
 	if old.ExamInfo != nil {
 		if err = sonic.Unmarshal([]byte(*old.ExamInfo), &oldExams); err != nil {
 			return errno.Errorf(errno.InternalJSONErrorCode,
-				"service.putExamToDatabase: decode exam info failed: %v", err)
+				"service.syncExamSnapshot: decode exam info failed: %v", err)
 		}
 	}
 	if old.ExamInfoSHA256 == nil || *old.ExamInfoSHA256 == "" {
@@ -242,14 +240,16 @@ func (s *CourseService) putExamToDatabase(stuId string, term string, rawCourses 
 			return createErr
 		}
 		if offering != nil {
-			logger.WithCtx(s.ctx).Info("service.putExamToDatabase: trigger exam notification",
+			logger.WithCtx(s.ctx).Info("service.syncExamSnapshot: trigger exam notification",
 				zap.String("stu_id", stuId),
 				zap.String("term", term),
 				zap.String("exam", change.Exam.Name),
+				zap.String("exam_type", change.Exam.ExamType),
 				zap.String("teacher", change.Exam.Teacher),
 				zap.String("old_exam_time", change.OldExamTime),
 				zap.String("new_exam_time", change.Exam.ExamTime),
 				zap.String("tag", change.Tag),
+				zap.String("old_tag", change.OldTag),
 			)
 			claimed = append(claimed, change)
 		}
@@ -287,12 +287,14 @@ func (s *CourseService) updateExamSnapshot(id int64, examInfo, examInfoSHA256 st
 }
 
 func (s *CourseService) sendExamNotification(change courseExamChange) {
-	// 与成绩通知一致，推送失败仅由 Umeng 任务队列统一记录，不影响业务快照。
-	// 这里直接不返回错误了,直接打印错误日志,因为就是安卓跟iOS都直推送一次,如果错过就直接算了
 	title := "考试更新啦"
 	text := change.Exam.Name + "考试已更新"
 	description := fmt.Sprintf("考试信息更新%v", change.Tag[:12])
 	umeng.PushByType(constants.UmengPushTypeExam, title, text, []string{change.Exam.Name}, "", change.Tag, description, constants.UmengExamRoomDeeplink)
+	if change.OldTag != "" {
+		oldDescription := fmt.Sprintf("[旧]考试信息更新%v", change.OldTag[:12])
+		umeng.PushByType(constants.UmengPushTypeExam, title, text, []string{change.Exam.Name}, "", change.OldTag, oldDescription, constants.UmengExamRoomDeeplink)
+	}
 }
 
 func (s *CourseService) GetCourseListYjsy(req *course.CourseListRequest, loginData *kitexModel.LoginData) (*CourseListResult, error) {

@@ -41,17 +41,20 @@ func TestBuildCourseExamInfo(t *testing.T) {
 					Name:        "数据结构",
 					Teacher:     "张老师",
 					Credits:     "4.0",
-					RawExamTime: " 2026年6月20日 09:00-11:00 旗山校区 ",
+					ExamType:    "正常考考试",
+					RawExamTime: "2026年6月20日 09:00-11:00 旗山校区",
 				},
 				nil,
 				{
 					Name:        "无考试课程",
-					RawExamTime: " ",
+					ExamType:    "正常考考试",
+					RawExamTime: "",
 				},
 				{
 					Name:        "高等数学",
 					Teacher:     "李老师",
 					Credits:     "5.0",
+					ExamType:    "正常考缓考",
 					RawExamTime: "2026年6月21日 09:00-11:00",
 				},
 			},
@@ -60,12 +63,14 @@ func TestBuildCourseExamInfo(t *testing.T) {
 					Name:     "数据结构",
 					Teacher:  "张老师",
 					Credit:   "4.0",
+					ExamType: "正常考考试",
 					ExamTime: "2026年6月20日 09:00-11:00 旗山校区",
 				},
 				{
 					Name:     "高等数学",
 					Teacher:  "李老师",
 					Credit:   "5.0",
+					ExamType: "正常考缓考",
 					ExamTime: "2026年6月21日 09:00-11:00",
 				},
 			},
@@ -81,21 +86,40 @@ func TestBuildCourseExamInfo(t *testing.T) {
 
 func TestCourseExamIdentityAndTag(t *testing.T) {
 	testCases := []struct {
-		name     string
-		exam     CourseExamInfo
-		identity string
+		name           string
+		exam           CourseExamInfo
+		identity       string
+		expectedTag    string
+		expectedOldTag string
 	}{
 		{
-			name:     "course exam identity",
-			exam:     CourseExamInfo{Name: "数据结构", Teacher: "张老师", Credit: "4.0"},
-			identity: "数据结构|张老师|4.0",
+			name:           "empty exam type uses identity with trailing separator",
+			exam:           CourseExamInfo{Name: "数据结构", Teacher: "张老师", Credit: "4.0"},
+			identity:       "数据结构|张老师|4.0|",
+			expectedTag:    utils.MD5("数据结构|张老师|4.0|"),
+			expectedOldTag: utils.MD5("数据结构|张老师|4.0"),
+		},
+		{
+			name:           "normal exam type uses uniform identity and has oldTag",
+			exam:           CourseExamInfo{Name: "数据结构", Teacher: "张老师", Credit: "4.0", ExamType: "正常考考试"},
+			identity:       "数据结构|张老师|4.0|正常考考试",
+			expectedTag:    utils.MD5("数据结构|张老师|4.0|正常考考试"),
+			expectedOldTag: utils.MD5("数据结构|张老师|4.0"),
+		},
+		{
+			name:           "deferred exam type appends exam type to identity and tag",
+			exam:           CourseExamInfo{Name: "习近平新时代中国特色社会主义思想概论", Teacher: "罗老师", Credit: "2.5", ExamType: "正常考缓考"},
+			identity:       "习近平新时代中国特色社会主义思想概论|罗老师|2.5|正常考缓考",
+			expectedTag:    utils.MD5("习近平新时代中国特色社会主义思想概论|罗老师|2.5|正常考缓考"),
+			expectedOldTag: utils.MD5("习近平新时代中国特色社会主义思想概论|罗老师|2.5"),
 		},
 	}
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			assert.Equal(t, tc.identity, courseExamIdentity(tc.exam))
-			assert.Equal(t, utils.MD5(tc.identity), courseExamTag(tc.exam))
+			assert.Equal(t, tc.expectedTag, courseExamTag(tc.exam))
+			assert.Equal(t, tc.expectedOldTag, courseExamOldTag(tc.exam))
 		})
 	}
 }
@@ -136,15 +160,45 @@ func TestBuildCourseExamChanges(t *testing.T) {
 		term     string
 		oldExams []CourseExamInfo
 		newExams []CourseExamInfo
+		expected []courseExamChange
 	}{
 		{
 			name: "exam time changed",
 			term: "202401",
 			oldExams: []CourseExamInfo{
-				{Name: "数据结构", Teacher: "张老师", Credit: "4.0", ExamTime: "旧时间"},
+				{Name: "数据结构", Teacher: "张老师", Credit: "4.0", ExamType: "正常考考试", ExamTime: "旧时间"},
 			},
 			newExams: []CourseExamInfo{
-				{Name: "数据结构", Teacher: "张老师", Credit: "4.0", ExamTime: "新时间"},
+				{Name: "数据结构", Teacher: "张老师", Credit: "4.0", ExamType: "正常考考试", ExamTime: "新时间"},
+			},
+			expected: []courseExamChange{
+				{
+					Tag:         utils.MD5("数据结构|张老师|4.0|正常考考试"),
+					OldTag:      utils.MD5("数据结构|张老师|4.0"),
+					ExamHash:    utils.SHA256("数据结构|202401|张老师|4.0|正常考考试|旧时间|新时间"),
+					Exam:        CourseExamInfo{Name: "数据结构", Teacher: "张老师", Credit: "4.0", ExamType: "正常考考试", ExamTime: "新时间"},
+					OldExamTime: "旧时间",
+				},
+			},
+		},
+		{
+			name: "non-normal exam type uses separate tag and hash and does not collide with normal exam",
+			term: "202601",
+			oldExams: []CourseExamInfo{
+				{Name: "高等数学", Teacher: "江老师", Credit: "5.0", ExamType: "正常考考试", ExamTime: "2026年7月04日"},
+			},
+			newExams: []CourseExamInfo{
+				{Name: "高等数学", Teacher: "江老师", Credit: "5.0", ExamType: "正常考考试", ExamTime: "2026年7月04日"},
+				{Name: "高等数学", Teacher: "江老师", Credit: "5.0", ExamType: "正常考考试补考", ExamTime: "2026年8月30日"},
+			},
+			expected: []courseExamChange{
+				{
+					Tag:         utils.MD5("高等数学|江老师|5.0|正常考考试补考"),
+					OldTag:      "",
+					ExamHash:    utils.SHA256("高等数学|202601|江老师|5.0|正常考考试补考||2026年8月30日"),
+					Exam:        CourseExamInfo{Name: "高等数学", Teacher: "江老师", Credit: "5.0", ExamType: "正常考考试补考", ExamTime: "2026年8月30日"},
+					OldExamTime: "",
+				},
 			},
 		},
 	}
@@ -152,10 +206,7 @@ func TestBuildCourseExamChanges(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			changes := buildCourseExamChanges(tc.term, tc.oldExams, tc.newExams)
-			if assert.Len(t, changes, 1) {
-				assert.Equal(t, courseExamTag(tc.newExams[0]), changes[0].Tag)
-				assert.Equal(t, utils.SHA256("数据结构|202401|张老师|4.0|旧时间|新时间"), changes[0].ExamHash)
-			}
+			assert.Equal(t, tc.expected, changes)
 		})
 	}
 }
@@ -201,8 +252,9 @@ func TestCourseServiceSendExamNotification(t *testing.T) {
 			).Build()
 
 			new(CourseService).sendExamNotification(courseExamChange{
-				Tag:  utils.MD5("数据结构|张老师|4.0"),
-				Exam: CourseExamInfo{Name: "数据结构"},
+				Tag:    utils.MD5("数据结构|张老师|4.0|正常考考试"),
+				OldTag: utils.MD5("数据结构|张老师|4.0"),
+				Exam:   CourseExamInfo{Name: "数据结构"},
 			})
 		})
 	}

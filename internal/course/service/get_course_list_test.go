@@ -791,7 +791,7 @@ func TestCourseToDatabase(t *testing.T) {
 	}
 }
 
-func TestPutExamToDatabase(t *testing.T) {
+func TestSyncExamSnapshot(t *testing.T) {
 	rawCourses := []*jwch.Course{
 		{
 			Name:        "数据结构",
@@ -807,6 +807,7 @@ func TestPutExamToDatabase(t *testing.T) {
 	assert.NoError(t, err)
 
 	oldExamInfo := `[{"name":"数据结构","teacher":"张老师","credit":"4.0","exam_time":"旧时间"},{"name":"高等数学","teacher":"李老师","credit":"5.0","exam_time":"旧时间2"}]`
+	normalOldExamInfo := `[{"name":"数据结构","teacher":"张老师","credit":"4.0","exam_type":"正常考考试","exam_time":"旧时间"},{"name":"高等数学","teacher":"李老师","credit":"5.0","exam_type":"正常考考试","exam_time":"旧时间2"}]`
 	oldExamInfoSHA256 := "old-sha256"
 
 	type testCase struct {
@@ -818,6 +819,7 @@ func TestPutExamToDatabase(t *testing.T) {
 		expectError    bool
 		expectUpdate   bool
 		expectEnqueue  int
+		expectPushTags []string
 		expectExamInfo string
 		expectExamHash string
 	}
@@ -854,6 +856,26 @@ func TestPutExamToDatabase(t *testing.T) {
 			},
 			expectUpdate:  true,
 			expectEnqueue: 2,
+		},
+		{
+			name: "normal exam pushes both new and legacy tags",
+			rawCourses: []*jwch.Course{
+				{Name: "数据结构", Teacher: "张老师", Credits: "4.0", ExamType: "正常考考试", RawExamTime: "新时间"},
+				{Name: "高等数学", Teacher: "李老师", Credits: "5.0", ExamType: "正常考考试", RawExamTime: "旧时间2"},
+				{Name: "大学英语", Teacher: "王老师", Credits: "2.0", ExamType: "正常考缓考", RawExamTime: "新时间3"},
+			},
+			oldCourse: &dbmodel.UserCourse{
+				Id:             1,
+				ExamInfo:       &normalOldExamInfo,
+				ExamInfoSHA256: &oldExamInfoSHA256,
+			},
+			expectUpdate:  true,
+			expectEnqueue: 2,
+			expectPushTags: []string{
+				utils.MD5("数据结构|张老师|4.0|正常考考试"),
+				utils.MD5("数据结构|张老师|4.0"),
+				utils.MD5("大学英语|王老师|2.0|正常考缓考"),
+			},
 		},
 		{
 			name: "queue full drops exam notification without failing snapshot update",
@@ -893,7 +915,10 @@ func TestPutExamToDatabase(t *testing.T) {
 					updatedCourse = course
 					return course, nil
 				}).Build()
-			mockey.Mock(umeng.PushByType).Return().Build()
+			var pushedTags []string
+			mockey.Mock(umeng.PushByType).To(func(_, _, _ string, _ []string, _, tag, _, _ string) {
+				pushedTags = append(pushedTags, tag)
+			}).Build()
 			enqueueCount := 0
 			mockey.Mock(umeng.EnqueueAsync).To(func(fn func() error) bool {
 				enqueueCount++
@@ -909,7 +934,7 @@ func TestPutExamToDatabase(t *testing.T) {
 				courses = tc.rawCourses
 			}
 			err := NewCourseService(context.Background(), mockClientSet, new(taskqueue.BaseTaskQueue)).
-				putExamToDatabase("102301517", "202401", courses)
+				syncExamSnapshot("102301517", "202401", courses)
 
 			if tc.expectError {
 				assert.Error(t, err)
@@ -917,6 +942,9 @@ func TestPutExamToDatabase(t *testing.T) {
 			}
 			assert.NoError(t, err)
 			assert.Equal(t, tc.expectEnqueue, enqueueCount)
+			if tc.expectPushTags != nil {
+				assert.ElementsMatch(t, tc.expectPushTags, pushedTags)
+			}
 			if !tc.expectUpdate {
 				assert.Nil(t, updatedCourse)
 				return
