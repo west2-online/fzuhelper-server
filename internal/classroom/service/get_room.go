@@ -61,13 +61,13 @@ func (s *ClassroomService) getAvailability(date, campus string) ([]*model.Classr
 	const daysPerWeek = 7
 	requestDate, err := time.ParseInLocation(time.DateOnly, date, constants.ChinaTZ)
 	if err != nil {
-		return nil, fmt.Errorf("invalid classroom date: %w", err)
+		return nil, errno.Errorf(errno.ParamInvalidCode, "invalid classroom date: %v", err)
 	}
 	now := time.Now().In(constants.ChinaTZ)
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, constants.ChinaTZ)
 	maxDays := daysPerWeek + (daysPerWeek-int(today.Weekday()))%daysPerWeek
 	if requestDate.Before(today) || requestDate.After(today.AddDate(0, 0, maxDays)) {
-		return nil, fmt.Errorf("date out of range, date: %s", date)
+		return nil, errno.Errorf(errno.ParamRangeCode, "date out of range, date: %s", date)
 	}
 	key := s.cache.Classroom.AvailabilityKey(date, campus)
 	rooms, err := s.cache.Classroom.GetAvailabilityCache(s.ctx, key)
@@ -88,7 +88,7 @@ func parseSections(startTime, endTime string) (int32, int32, error) {
 	start, startErr := strconv.Atoi(startTime)
 	end, endErr := strconv.Atoi(endTime)
 	if startErr != nil || endErr != nil || start < 1 || end > lastSection || start > end {
-		return 0, 0, fmt.Errorf("invalid classroom sections: require 1 <= startTime <= endTime <= 11")
+		return 0, 0, errno.Errorf(errno.ParamRangeCode, "invalid classroom sections: require 1 <= startTime <= endTime <= 11")
 	}
 	return int32(start), int32(end), nil
 }

@@ -17,7 +17,6 @@ limitations under the License.
 package service
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -89,7 +88,7 @@ func (s *CourseService) GetCourseList(req *course.CourseListRequest, loginData *
 
 	// validate term
 	if !slices.Contains(terms.Terms, req.Term) {
-		return nil, errors.New("service.GetCourseList: Invalid term")
+		return nil, errno.NewErrNo(errno.ParamInvalidCode, "service.GetCourseList: Invalid term")
 	}
 
 	courses, err := stu.GetSemesterCourses(req.Term, terms.ViewState, terms.EventValidation)
@@ -336,7 +335,7 @@ func (s *CourseService) GetCourseListYjsy(req *course.CourseListRequest, loginDa
 
 	// 验证学期是否有效
 	if !slices.Contains(terms.Terms, req.Term) {
-		return nil, errors.New("service.GetCourseListYjsy: Invalid term")
+		return nil, errno.NewErrNo(errno.ParamInvalidCode, "service.GetCourseListYjsy: Invalid term")
 	}
 
 	// 获取该学期的课程

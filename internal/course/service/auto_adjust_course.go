@@ -145,12 +145,12 @@ func buildAutoAdjustCourse(item *course.CreateAdjustCourseItem, terms []*rpcmode
 	fromDateStr := item.GetFromDate()
 	fromDate, err := utils.TimeParse(fromDateStr)
 	if err != nil {
-		return nil, fmt.Errorf("invalid from_date %s: %w", fromDateStr, err)
+		return nil, errno.Errorf(errno.ParamInvalidCode, "invalid from_date %s: %v", fromDateStr, err)
 	}
 
 	fromTerm, found := findTermByDate(terms, fromDate)
 	if !found {
-		return nil, fmt.Errorf("no term found for from_date %s", fromDateStr)
+		return nil, errno.Errorf(errno.ParamRangeCode, "no term found for from_date %s", fromDateStr)
 	}
 
 	fromWeek, fromWeekday, err := utils.GetWeekdayByDate(fromTerm.GetStartDate(), fromDateStr)
@@ -175,12 +175,12 @@ func buildAutoAdjustCourse(item *course.CreateAdjustCourseItem, terms []*rpcmode
 
 	toDate, err := utils.TimeParse(toDateStr)
 	if err != nil {
-		return nil, fmt.Errorf("invalid to_date %s: %w", toDateStr, err)
+		return nil, errno.Errorf(errno.ParamInvalidCode, "invalid to_date %s: %v", toDateStr, err)
 	}
 
 	toTerm, found := findTermByDate(terms, toDate)
 	if !found {
-		return nil, fmt.Errorf("no term found for to_date %s", toDateStr)
+		return nil, errno.Errorf(errno.ParamRangeCode, "no term found for to_date %s", toDateStr)
 	}
 
 	toWeek, toWeekday, err := utils.GetWeekdayByDate(toTerm.GetStartDate(), toDateStr)
@@ -259,12 +259,12 @@ func (s *CourseService) applyFromDate(req *course.UpdateAdjustCourseRequest, upd
 	fromDateStr := req.GetFromDate()
 	fromDate, err := utils.TimeParse(fromDateStr)
 	if err != nil {
-		return fmt.Errorf("service.UpdateAutoAdjustCourse: invalid from_date %s: %w", fromDateStr, err)
+		return errno.Errorf(errno.ParamInvalidCode, "service.UpdateAutoAdjustCourse: invalid from_date %s: %v", fromDateStr, err)
 	}
 
 	term, found := findTermByDate(terms, fromDate)
 	if !found {
-		return fmt.Errorf("service.UpdateAutoAdjustCourse: no term found for date %s", fromDateStr)
+		return errno.Errorf(errno.ParamRangeCode, "service.UpdateAutoAdjustCourse: no term found for date %s", fromDateStr)
 	}
 
 	fromWeek, fromWeekday, err := utils.GetWeekdayByDate(term.GetStartDate(), fromDateStr)
@@ -292,12 +292,12 @@ func applyToDate(req *course.UpdateAdjustCourseRequest, updates map[string]any, 
 
 	toDate, err := utils.TimeParse(toDateStr)
 	if err != nil {
-		return fmt.Errorf("service.UpdateAutoAdjustCourse: invalid to_date %s: %w", toDateStr, err)
+		return errno.Errorf(errno.ParamInvalidCode, "service.UpdateAutoAdjustCourse: invalid to_date %s: %v", toDateStr, err)
 	}
 
 	term, found := findTermByDate(terms, toDate)
 	if !found {
-		return fmt.Errorf("service.UpdateAutoAdjustCourse: no term found for to_date %s", toDateStr)
+		return errno.Errorf(errno.ParamRangeCode, "service.UpdateAutoAdjustCourse: no term found for to_date %s", toDateStr)
 	}
 
 	toWeek, toWeekday, err := utils.GetWeekdayByDate(term.GetStartDate(), toDateStr)

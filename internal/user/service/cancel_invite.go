@@ -21,6 +21,7 @@ import (
 
 	kitexModel "github.com/west2-online/fzuhelper-server/kitex_gen/model"
 	"github.com/west2-online/fzuhelper-server/pkg/base/context"
+	"github.com/west2-online/fzuhelper-server/pkg/errno"
 )
 
 func (s *UserService) CancelInvitationCode(loginData *kitexModel.LoginData) error {
@@ -28,7 +29,7 @@ func (s *UserService) CancelInvitationCode(loginData *kitexModel.LoginData) erro
 	stuId := context.ExtractIDFromLoginData(loginData)
 	codeKey := fmt.Sprintf("codes:%s", stuId)
 	if !s.cache.IsKeyExist(s.ctx, codeKey) {
-		return fmt.Errorf("当前账号暂无处于生效状态的邀请码")
+		return errno.NewErrNo(errno.BizNotExist, "当前账号暂无处于生效状态的邀请码")
 	}
 	code, _, err := s.cache.User.GetInvitationCodeCache(s.ctx, codeKey)
 	if err != nil {
