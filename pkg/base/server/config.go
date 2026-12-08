@@ -28,6 +28,7 @@ import (
 	kitextracing "github.com/kitex-contrib/obs-opentelemetry/tracing"
 
 	"github.com/west2-online/fzuhelper-server/pkg/constants"
+	"github.com/west2-online/fzuhelper-server/pkg/tracing"
 )
 
 // config.go RPC 服务器配置，配置应当只在 cmd 包中调用
@@ -45,6 +46,7 @@ func AssembleCommonServerConfig(serviceName string, addr net.Addr, r registry.Re
 		server.WithServiceAddr(addr),
 		server.WithRegistry(r),
 		server.WithSuite(kitextracing.NewServerSuite()),
+		server.WithMiddleware(tracing.RPCErrorSpanMiddleware()),
 	)
 	return opts
 }
