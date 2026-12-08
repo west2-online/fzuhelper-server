@@ -26,6 +26,7 @@ import (
 	oteltrace "go.opentelemetry.io/otel/trace"
 
 	"github.com/west2-online/fzuhelper-server/kitex_gen/model"
+	"github.com/west2-online/fzuhelper-server/pkg/constants"
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
 )
 
@@ -61,11 +62,11 @@ func RPCErrorSpanMiddleware() endpoint.Middleware {
 
 			// 记录成功 biz.code=0
 			if isSuccessBizCode(baseResp.Code) {
-				span.SetAttributes(attribute.Int64("biz.code", 0))
+				span.SetAttributes(attribute.Int64(constants.AttributeBizCode, 0))
 				return nil
 			}
 
-			span.SetAttributes(attribute.Int64("biz.code", baseResp.Code))
+			span.SetAttributes(attribute.Int64(constants.AttributeBizCode, baseResp.Code))
 			// 对于服务端/下游依赖错误，将 span 标红
 			if isServerSpanErrorCode(baseResp.Code) {
 				span.SetStatus(codes.Error, baseResp.Msg)

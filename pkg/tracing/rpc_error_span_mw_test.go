@@ -28,6 +28,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	"github.com/west2-online/fzuhelper-server/kitex_gen/model"
+	"github.com/west2-online/fzuhelper-server/pkg/constants"
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
 )
 
@@ -117,7 +118,7 @@ func TestRPCErrorSpanMiddleware(t *testing.T) {
 
 			spans := exporter.GetSpans()
 			if assert.Len(t, spans, 1) {
-				assert.Contains(t, spans[0].Attributes, attribute.Int64("biz.code", tc.wantBizCode))
+				assert.Contains(t, spans[0].Attributes, attribute.Int64(constants.AttributeBizCode, tc.wantBizCode))
 				assert.Equal(t, tc.wantStatusCode, spans[0].Status.Code)
 			}
 		})
