@@ -71,7 +71,7 @@ func TestGetNotice(t *testing.T) {
 			pageNum:       1,
 			mockDBResult:  mockNotices,
 			mockJwchError: assert.AnError,
-			expectError:   "dal.GetNoticeByPage error",
+			expectError:   "CommonService.GetNotice get notice info error",
 		},
 	}
 

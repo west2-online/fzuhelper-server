@@ -27,7 +27,7 @@ import (
 
 func validateToolboxAdminSecret(secret string) error {
 	if !utils.CheckPwd(secret) {
-		return errno.NewErrNo(errno.AuthErrorCode, "invalid admin secret")
+		return errno.NewErrNo(errno.AuthInvalidCode, "invalid admin secret")
 	}
 	return nil
 }

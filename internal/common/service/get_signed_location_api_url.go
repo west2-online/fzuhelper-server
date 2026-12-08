@@ -50,7 +50,7 @@ func (s *CommonService) GetSignedApiUrl(location string) (string, map[string]str
 	}
 
 	if location == "" {
-		return "", nil, fmt.Errorf("service get signed api url: location is empty")
+		return "", nil, errno.NewErrNo(errno.ParamEmptyCode, "service get signed api url: location is empty")
 	}
 
 	req := protocol.AcquireRequest()

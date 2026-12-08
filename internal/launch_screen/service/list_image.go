@@ -22,6 +22,7 @@ import (
 
 	"github.com/west2-online/fzuhelper-server/kitex_gen/launch_screen"
 	db "github.com/west2-online/fzuhelper-server/pkg/db/model"
+	"github.com/west2-online/fzuhelper-server/pkg/errno"
 	"github.com/west2-online/fzuhelper-server/pkg/utils"
 )
 
@@ -40,7 +41,7 @@ func normalizeLaunchScreenListPage(pageNum, pageSize int64) (int, int, error) {
 	}
 
 	if pageNum-1 > math.MaxInt/pageSize {
-		return 0, 0, fmt.Errorf("LaunchScreenService.ListImage error: page offset is too large")
+		return 0, 0, errno.NewErrNo(errno.ParamRangeCode, "LaunchScreenService.ListImage error: page offset is too large")
 	}
 
 	return int(pageNum), int(pageSize), nil
@@ -49,7 +50,7 @@ func normalizeLaunchScreenListPage(pageNum, pageSize int64) (int, int, error) {
 // ListImage returns one page of admin-visible launch screen pictures.
 func (s *LaunchScreenService) ListImage(req *launch_screen.ListImageRequest) (*[]db.Picture, int64, error) {
 	if !utils.CheckPwd(req.Secret) {
-		return nil, 0, fmt.Errorf("LaunchScreenService.ListImage error: AuthFailedError")
+		return nil, 0, errno.NewErrNo(errno.AuthInvalidCode, "LaunchScreenService.ListImage error: AuthFailedError")
 	}
 
 	pageNum, pageSize, err := normalizeLaunchScreenListPage(req.GetPageNum(), req.GetPageSize())

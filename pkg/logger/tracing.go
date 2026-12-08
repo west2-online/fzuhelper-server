@@ -20,7 +20,6 @@ import (
 	"context"
 	"errors"
 
-	"go.opentelemetry.io/otel/codes"
 	oteltrace "go.opentelemetry.io/otel/trace"
 	"go.uber.org/zap"
 )
@@ -51,6 +50,5 @@ func markSpanError(ctx context.Context, msg string) {
 		return
 	}
 
-	span.SetStatus(codes.Error, "")
 	span.RecordError(errors.New(msg), oteltrace.WithStackTrace(recordStackTraceInSpan))
 }
