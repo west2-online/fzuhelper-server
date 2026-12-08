@@ -27,7 +27,6 @@ import (
 	"github.com/west2-online/fzuhelper-server/kitex_gen/captcha/captchaservice"
 	"github.com/west2-online/fzuhelper-server/pkg/base"
 	baseserver "github.com/west2-online/fzuhelper-server/pkg/base/server"
-	captchapkg "github.com/west2-online/fzuhelper-server/pkg/captcha"
 	"github.com/west2-online/fzuhelper-server/pkg/constants"
 	"github.com/west2-online/fzuhelper-server/pkg/logger"
 	"github.com/west2-online/fzuhelper-server/pkg/tracing"
@@ -43,9 +42,6 @@ func init() {
 	config.Init(serviceName)
 	logger.Init(serviceName, config.GetLoggerLevel())
 	clientSet = base.NewClientSet()
-	if err := captchapkg.Init(); err != nil {
-		logger.Fatalf("Captcha: init captcha templates failed, err: %v", err)
-	}
 }
 
 func main() {
