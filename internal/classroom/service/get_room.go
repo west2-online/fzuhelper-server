@@ -78,7 +78,7 @@ func (s *ClassroomService) getAvailability(date, campus string) ([]*model.Classr
 		return nil, fmt.Errorf("service.GetEmptyRoom: get availability failed: %w", err)
 	}
 	if rooms == nil {
-		return nil, errno.BizError.WithMessage("教室数据拉取失败，请稍后重试")
+		return nil, errno.InternalServiceError.WithMessage("教室数据拉取失败，请稍后重试")
 	}
 	return rooms, nil
 }

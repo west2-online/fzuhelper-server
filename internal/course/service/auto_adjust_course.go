@@ -61,7 +61,7 @@ func (s *CourseService) GetAutoAdjustCourseList(term string) ([]*model.AutoAdjus
 
 func (s *CourseService) UpdateAutoAdjustCourse(req *course.UpdateAdjustCourseRequest) error {
 	if !utils.CheckPwd(req.Secret) {
-		return errno.NewErrNo(errno.AuthErrorCode, "invalid admin secret")
+		return errno.NewErrNo(errno.AuthInvalidCode, "invalid admin secret")
 	}
 
 	// 使用map构建更新模型，沟槽Gorm遇到false这种零值直接跳过更新，导致只能开启不能关闭
