@@ -24,7 +24,6 @@ import (
 	"github.com/west2-online/fzuhelper-server/pkg/base"
 	"github.com/west2-online/fzuhelper-server/pkg/constants"
 	db "github.com/west2-online/fzuhelper-server/pkg/db/model"
-	"github.com/west2-online/fzuhelper-server/pkg/errno"
 	"github.com/west2-online/fzuhelper-server/pkg/taskqueue"
 	"github.com/west2-online/jwch"
 	"github.com/west2-online/yjsy"
@@ -120,8 +119,8 @@ func (s *UserService) GetUserInfoYjsy(stuId string) (*db.Student, error) {
 	// 将学生信息插入/更新
 	stu := yjsy.NewStudent().WithLoginData(s.cookies)
 	resp, err := stu.GetStudentInfo()
-	if err != nil {
-		return nil, errno.Errorf(errno.InternalServiceErrorCode, "service.GetUserInfo: yjsy failed: %v", err)
+	if err = base.HandleYjsyError(err); err != nil {
+		return nil, fmt.Errorf("service.GetUserInfo: yjsy failed: %w", err)
 	}
 	grade, _ := strconv.Atoi(resp.Grade)
 	userModel := &db.Student{
