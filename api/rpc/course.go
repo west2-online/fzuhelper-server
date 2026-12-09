@@ -117,6 +117,9 @@ func UpdateAutoAdjustCourseRPC(ctx context.Context, req *course.UpdateAdjustCour
 		return errno.InternalServiceError.WithMessage(err.Error())
 	}
 	if err = utils.HandleBaseRespWithCookie(resp.Base); err != nil {
+		if resp.Base.Code == errno.InternalTimeoutErrorCode {
+			return err
+		}
 		return errno.BizError.WithMessage("更新自动调课规则失败: " + resp.Base.Msg)
 	}
 	return nil
@@ -129,6 +132,9 @@ func UpsertCustomCourseRPC(ctx context.Context, req *course.UpsertCustomCourseRe
 		return nil, errno.InternalServiceError.WithMessage(err.Error())
 	}
 	if err = utils.HandleBaseRespWithCookie(resp.Base); err != nil {
+		if resp.Base.Code == errno.InternalTimeoutErrorCode {
+			return nil, err
+		}
 		return nil, errno.BizError.WithMessage("保存自定义课程失败: " + resp.Base.Msg)
 	}
 	return resp, nil

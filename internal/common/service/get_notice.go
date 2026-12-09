@@ -32,7 +32,7 @@ func (s *CommonService) GetNotice(pageNum int) (list []model.Notice, total int, 
 	// 爬取总页数
 	_, total, err = jwch.NewStudent().GetNoticeInfo(&jwch.NoticeInfoReq{PageNum: 1})
 	if err != nil {
-		return nil, 0, errno.Errorf(errno.BizJwchCookieExceptionCode, "dal.GetNoticeByPage error: %s", err)
+		return nil, 0, errno.Errorf(errno.InternalServiceErrorCode, "CommonService.GetNotice get total pages: %v", err)
 	}
 	return list, total, nil
 }

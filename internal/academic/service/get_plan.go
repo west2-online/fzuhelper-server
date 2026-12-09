@@ -17,8 +17,10 @@ limitations under the License.
 package service
 
 import (
+	"fmt"
 	"strings"
 
+	"github.com/west2-online/fzuhelper-server/pkg/base"
 	"github.com/west2-online/fzuhelper-server/pkg/base/context"
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
 	"github.com/west2-online/fzuhelper-server/pkg/utils"
@@ -32,8 +34,8 @@ func (s *AcademicService) GetPlan() (string, error) {
 	}
 	stu := jwch.NewStudent().WithLoginData(userHeader.Id, utils.ParseCookies(userHeader.Cookies))
 	url, err := stu.GetCultivatePlan()
-	if err != nil {
-		return "", errno.Errorf(errno.BizJwchCookieExceptionCode, "AcademicService.GetPlan error:%v", err)
+	if err = base.HandleJwchError(err); err != nil {
+		return "", fmt.Errorf("AcademicService.GetPlan: %w", err)
 	}
 
 	/*
