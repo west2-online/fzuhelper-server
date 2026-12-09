@@ -18,13 +18,13 @@ package service
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"testing"
 	"time"
 
 	"github.com/bytedance/mockey"
+	"github.com/bytedance/sonic"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -309,7 +309,7 @@ func TestRefreshEmptyRoom(t *testing.T) {
 			previousUser := config.DefaultUser
 			config.DefaultUser = nil
 			t.Cleanup(func() { config.DefaultUser = previousUser })
-			require.NoError(t, json.Unmarshal([]byte(`{"Account":"test-account","Password":"test-password"}`), &config.DefaultUser))
+			require.NoError(t, sonic.UnmarshalString(`{"Account":"test-account","Password":"test-password"}`, &config.DefaultUser))
 			svc := NewClassroomService(context.Background(), &base.ClientSet{CacheClient: &cache.Cache{}})
 			dates := []string{"2026-11-07", "2026-11-09", "2026-11-15"}
 			loginCalled := false

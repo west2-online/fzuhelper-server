@@ -17,8 +17,6 @@ limitations under the License.
 package utils
 
 import (
-	"encoding/json"
-
 	"github.com/bytedance/sonic"
 )
 
@@ -35,7 +33,7 @@ func EnsureJSONArray(s string) string {
 	if s == "" {
 		return "[]"
 	}
-	if json.Valid([]byte(s)) {
+	if sonic.ValidString(s) {
 		return s
 	}
 	return "[]"
@@ -46,7 +44,7 @@ func EnsureJSONObject(s string) string {
 	if s == "" {
 		return "{}"
 	}
-	if json.Valid([]byte(s)) {
+	if sonic.ValidString(s) {
 		return s
 	}
 	return "{}"
@@ -57,7 +55,7 @@ func EnsureJSON(s string) string {
 	if s == "" {
 		return "[]"
 	}
-	if json.Valid([]byte(s)) {
+	if sonic.ValidString(s) {
 		return s
 	}
 	return "[]"

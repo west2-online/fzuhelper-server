@@ -21,11 +21,8 @@ package api
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 
-	"github.com/west2-online/fzuhelper-server/kitex_gen/model"
-	"github.com/west2-online/fzuhelper-server/pkg/constants"
-
+	"github.com/bytedance/sonic"
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/cloudwego/hertz/pkg/protocol/consts"
 
@@ -33,6 +30,8 @@ import (
 	"github.com/west2-online/fzuhelper-server/api/pack"
 	"github.com/west2-online/fzuhelper-server/api/rpc"
 	"github.com/west2-online/fzuhelper-server/kitex_gen/common"
+	"github.com/west2-online/fzuhelper-server/kitex_gen/model"
+	"github.com/west2-online/fzuhelper-server/pkg/constants"
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
 )
 
@@ -202,8 +201,8 @@ var nonNullableToolboxConfigFields = map[string]struct{}{
 // explicitly supplied null. Create and update both use full-object semantics:
 // every property must exist, while SQL-nullable properties may contain null.
 func validateCompleteToolboxConfigObject(c *app.RequestContext) error {
-	var object map[string]json.RawMessage
-	if err := json.Unmarshal(c.Request.Body(), &object); err != nil {
+	var object map[string]sonic.NoCopyRawMessage
+	if err := sonic.Unmarshal(c.Request.Body(), &object); err != nil {
 		return errno.ParamError.WithError(err)
 	}
 	for _, field := range completeToolboxConfigFields {
