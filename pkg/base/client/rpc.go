@@ -19,6 +19,7 @@ package client
 import (
 	"errors"
 	"fmt"
+	"runtime"
 
 	"github.com/cloudwego/kitex/client"
 	"github.com/cloudwego/kitex/client/streamclient"
@@ -55,15 +56,18 @@ func initRPCClient[T any](serviceName string, newClientFunc func(string, ...clie
 	// 使用 Frugal 进行解编码
 	codec := thrift.NewThriftCodecWithConfig(thrift.FrugalReadWrite)
 	// 初始化具体的RPC客户端
-	client, err := newClientFunc(
-		serviceName,
+	opts := []client.Option{
 		client.WithResolver(r),
-		client.WithMuxConnection(constants.MuxConnection),
 		client.WithPayloadCodec(codec),
 		client.WithTransportProtocol(transport.TTHeaderFramed),
 		client.WithMetaHandler(transmeta.ClientTTHeaderHandler),
 		client.WithSuite(kitextracing.NewClientSuite()),
-	)
+	}
+	// Windows 不兼容基于 netpoll 的连接多路复用
+	if runtime.GOOS != "windows" {
+		opts = append(opts, client.WithMuxConnection(constants.MuxConnection))
+	}
+	client, err := newClientFunc(serviceName, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("initRPCClient NewClient failed: %w", err)
 	}
