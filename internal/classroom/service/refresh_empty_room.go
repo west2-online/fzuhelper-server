@@ -34,10 +34,14 @@ import (
 const (
 	attempts      = 2
 	retryInterval = time.Second
+	timeout       = 300 * time.Second
 )
 
 func (s *ClassroomService) RefreshEmptyRoom(dates []string) error {
-	stu := jwch.NewStudent().WithUser(config.DefaultUser.Account, config.DefaultUser.Password)
+	stu := jwch.NewStudent().
+		WithTimeout(timeout).
+		WithUser(config.DefaultUser.Account, config.DefaultUser.Password)
+
 	if err := utils.RetryLogin(stu); err != nil {
 		return fmt.Errorf("service.RefreshEmptyRoom: failed to login: %w", err)
 	}
