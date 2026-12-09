@@ -30,7 +30,7 @@ func (s *OAService) CreateFeedback(req *CreateFeedbackReq) (int64, error) {
 	if req.StuId == "" || req.Name == "" || req.College == "" ||
 		req.ContactPhone == "" || req.ContactQQ == "" || req.ContactEmail == "" ||
 		req.OsName == "" || req.OsVersion == "" || req.ProblemDesc == "" || req.AppVersion == "" {
-		return 0, errno.Errorf(errno.InternalServiceErrorCode, "missing required fields")
+		return 0, errno.Errorf(errno.ParamMissingCode, "missing required fields")
 	}
 
 	// 将空的或不合法的 json 列替换为 [] 或 {}
@@ -89,7 +89,7 @@ func (s *OAService) CreateFeedback(req *CreateFeedbackReq) (int64, error) {
 
 func (s *OAService) GetFeedbackById(id int64) (*model.Feedback, error) {
 	if id <= 0 {
-		return nil, errno.Errorf(errno.InternalServiceErrorCode, "invalid id: %d", id)
+		return nil, errno.Errorf(errno.ParamInvalidCode, "invalid id: %d", id)
 	}
 	ok, fb, err := s.db.OA.GetFeedbackById(s.ctx, id)
 	if !ok || err != nil {
@@ -117,7 +117,7 @@ func (s *OAService) GetFeedbackById(id int64) (*model.Feedback, error) {
 func (s *OAService) GetFeedbackList(req *FeedbackListReq) ([]model.FeedbackListItem, int64, error) {
 	if req == nil {
 		logger.WithCtx(s.ctx).Errorf("service.GetFeedbackList error: request is nil")
-		return nil, 0, errno.Errorf(errno.InternalDatabaseErrorCode, "service.GetFeedbackList error: request is nil")
+		return nil, 0, errno.Errorf(errno.ParamEmptyCode, "service.GetFeedbackList error: request is nil")
 	}
 
 	// 调整limit
@@ -151,7 +151,7 @@ func (s *OAService) GetFeedbackList(req *FeedbackListReq) ([]model.FeedbackListI
 	if req.BeginTime != nil && req.EndTime != nil && !req.EndTime.After(*req.BeginTime) {
 		logger.WithCtx(s.ctx).Errorf("service.GetFeedbackList: invalid time range, begin=%v end=%v (swapping ignored)",
 			*req.BeginTime, *req.EndTime)
-		return nil, 0, errno.Errorf(errno.InternalServiceErrorCode, "invalid time range")
+		return nil, 0, errno.Errorf(errno.ParamRangeCode, "invalid time range")
 	}
 
 	// 排序方式（默认为升序）

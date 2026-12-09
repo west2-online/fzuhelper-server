@@ -20,6 +20,7 @@ import (
 	"fmt"
 
 	"github.com/west2-online/fzuhelper-server/pkg/db/model"
+	"github.com/west2-online/fzuhelper-server/pkg/errno"
 	"github.com/west2-online/fzuhelper-server/pkg/logger"
 )
 
@@ -27,14 +28,14 @@ func (s *UserService) BindInvitation(stuId, code string) error {
 	mapKey := fmt.Sprintf("code_mapping:%s", code)
 	exist := s.cache.IsKeyExist(s.ctx, mapKey)
 	if !exist {
-		return fmt.Errorf("无效邀请码")
+		return errno.NewErrNo(errno.ParamInvalidCode, "无效邀请码")
 	}
 	friendId, err := s.cache.User.GetCodeStuIdMappingCache(s.ctx, mapKey)
 	if err != nil {
 		return fmt.Errorf("service.GetCodeStuIdMappingCode: %w", err)
 	}
 	if friendId == stuId {
-		return fmt.Errorf("无法添加自己为好友")
+		return errno.BizError.WithMessage("无法添加自己为好友")
 	}
 	// 查找是否关系已经存在
 	ok, _, err := s.db.User.GetRelationByUserId(s.ctx, stuId, friendId)
@@ -42,7 +43,7 @@ func (s *UserService) BindInvitation(stuId, code string) error {
 		return fmt.Errorf("service.GetRelationByUserId: %w", err)
 	}
 	if ok {
-		return fmt.Errorf("好友关系已存在")
+		return errno.BizError.WithMessage("好友关系已存在")
 	}
 	// 好友列表限制
 	maxNum := s.GetFriendMaxNum(stuId)
@@ -51,7 +52,7 @@ func (s *UserService) BindInvitation(stuId, code string) error {
 		return err
 	}
 	if confine {
-		return fmt.Errorf("您的好友列表已满，最多拥有 %v 名好友",
+		return errno.Errorf(errno.BizLimitCode, "您的好友列表已满，最多拥有 %v 名好友",
 			maxNum)
 	}
 	targetMaxNum := s.GetFriendMaxNum(friendId)
@@ -60,7 +61,7 @@ func (s *UserService) BindInvitation(stuId, code string) error {
 		return err
 	}
 	if targetConfine {
-		return fmt.Errorf("对方好友列表已满，最多拥有 %v 名好友",
+		return errno.Errorf(errno.BizLimitCode, "对方好友列表已满，最多拥有 %v 名好友",
 			targetMaxNum)
 	}
 

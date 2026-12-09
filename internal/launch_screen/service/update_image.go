@@ -23,12 +23,13 @@ import (
 
 	"github.com/west2-online/fzuhelper-server/kitex_gen/launch_screen"
 	"github.com/west2-online/fzuhelper-server/pkg/db/model"
+	"github.com/west2-online/fzuhelper-server/pkg/errno"
 	"github.com/west2-online/fzuhelper-server/pkg/utils"
 )
 
 func (s *LaunchScreenService) UpdateImagePath(req *launch_screen.ChangeImageRequest) (pic *model.Picture, err error) {
 	if !utils.CheckPwd(req.Secret) {
-		return nil, fmt.Errorf("LaunchScreenService.UpdateImagePath error: AuthFailedError")
+		return nil, errno.NewErrNo(errno.AuthInvalidCode, "LaunchScreenService.UpdateImagePath error: AuthFailedError")
 	}
 	origin, err := s.db.LaunchScreen.GetImageById(s.ctx, req.PictureId)
 	if err != nil {

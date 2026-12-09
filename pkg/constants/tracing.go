@@ -17,7 +17,8 @@ limitations under the License.
 package constants
 
 const (
-	AttributeStuId = "stu_id"
+	AttributeStuId   = "stu_id"
+	AttributeBizCode = "biz.code"
 )
 
 // task queue

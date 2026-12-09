@@ -23,6 +23,7 @@ import (
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 	"k8s.io/client-go/util/workqueue"
 
 	"github.com/west2-online/fzuhelper-server/pkg/constants"
@@ -132,6 +133,7 @@ func (btq *BaseTaskQueue) executeTask(ctx context.Context, key string, task func
 	// execute core
 	err := task(ctx)
 	if err != nil {
+		span.SetStatus(codes.Error, err.Error())
 		logger.WithCtx(ctx).Errorf("%s execute failed: %v", taskType, err)
 	}
 	return err

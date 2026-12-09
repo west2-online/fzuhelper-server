@@ -24,6 +24,7 @@ import (
 
 	"github.com/west2-online/fzuhelper-server/kitex_gen/launch_screen"
 	"github.com/west2-online/fzuhelper-server/pkg/db/model"
+	"github.com/west2-online/fzuhelper-server/pkg/errno"
 	"github.com/west2-online/fzuhelper-server/pkg/utils"
 )
 
@@ -35,7 +36,7 @@ func (s *LaunchScreenService) CreateImage(req *launch_screen.CreateImageRequest)
 		}
 	*/
 	if !utils.CheckPwd(req.Secret) {
-		return nil, fmt.Errorf("LaunchScreenService.CreateImage error: AuthFailedError")
+		return nil, errno.NewErrNo(errno.AuthInvalidCode, "LaunchScreenService.CreateImage error: AuthFailedError")
 	}
 
 	suffix, err := utils.GetImageFileType(&req.Image)

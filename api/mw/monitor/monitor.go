@@ -25,6 +25,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	oteltrace "go.opentelemetry.io/otel/trace"
 
+	"github.com/west2-online/fzuhelper-server/pkg/constants"
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
 )
 
@@ -126,7 +127,7 @@ func recordBizCodeOnSpan(ctx context.Context, code int64) {
 	if !span.IsRecording() {
 		return
 	}
-	span.SetAttributes(attribute.Int64("biz.code", code))
+	span.SetAttributes(attribute.Int64(constants.AttributeBizCode, code))
 }
 
 func getTraceIDFromContext(ctx context.Context) string {

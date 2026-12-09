@@ -17,7 +17,6 @@ limitations under the License.
 package service
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 
@@ -46,7 +45,7 @@ func (s *CourseService) GetFriendCourse(req *course.GetFriendCourseRequest, logi
 		return nil, err
 	}
 	if !resp.FriendExist {
-		return nil, fmt.Errorf("只能查看好友的课表")
+		return nil, errno.BizError.WithMessage("只能查看好友的课表")
 	}
 	termKey := fmt.Sprintf("terms:%s", req.Id)
 	/* 这里如果terms Cache没命中 无法验证term的合法性 也就会拒绝返回好友课表
@@ -83,19 +82,19 @@ func (s *CourseService) GetFriendCourse(req *course.GetFriendCourseRequest, logi
 		reqTerm = req.Term
 	case utils.IsYjsyTerm(req.Term):
 		if !slices.Contains(terms, utils.MapYjsyTerm(req.Term)) {
-			return nil, errors.New("service.GetFriendCourse: Invalid term")
+			return nil, errno.NewErrNo(errno.ParamInvalidCode, "service.GetFriendCourse: Invalid term")
 		}
 		reqTerm = utils.MapYjsyTerm(req.Term)
 	case utils.IsJwchTerm(req.Term):
 		if !slices.Contains(terms, utils.MapJwchTerm(req.Term)) {
-			return nil, errors.New("service.GetFriendCourse: Invalid term")
+			return nil, errno.NewErrNo(errno.ParamInvalidCode, "service.GetFriendCourse: Invalid term")
 		}
 		reqTerm = utils.MapJwchTerm(req.Term)
 	default:
-		return nil, errors.New("service.GetFriendCourse: Invalid term")
+		return nil, errno.NewErrNo(errno.ParamInvalidCode, "service.GetFriendCourse: Invalid term")
 	}
 	if !slices.Contains(pack.GetTop2TermLists(terms), reqTerm) {
-		return nil, errors.New("只能查看好友最近两个学期的课表")
+		return nil, errno.NewErrNo(errno.ParamRangeCode, "只能查看好友最近两个学期的课表")
 	}
 	/* cache 返回的两个course结构有区别 而目前判别研究生身份的方法需要loginData.Id
 	在cache命中的情况下 先后两次尝试获取并返回课表
@@ -123,7 +122,7 @@ func (s *CourseService) GetFriendCourse(req *course.GetFriendCourseRequest, logi
 		return nil, fmt.Errorf("service.GetSemesterCourses: Get courses fail: %w", err)
 	}
 	if courses == nil {
-		return nil, fmt.Errorf("暂无好友课表信息，快通知好友登录App刷新课表吧")
+		return nil, errno.NewErrNo(errno.BizNotExist, "暂无好友课表信息，快通知好友登录App刷新课表吧")
 	}
 	list := make([]*kitexModel.Course, 0)
 	if courses.TermCourses != "" {

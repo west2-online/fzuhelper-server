@@ -32,8 +32,8 @@ require (
 	github.com/spf13/viper v1.21.0
 	github.com/stretchr/testify v1.12.1
 	github.com/tencentyun/cos-go-sdk-v5 v0.7.75
-	github.com/west2-online/jwch v0.2.53
-	github.com/west2-online/yjsy v0.0.13
+	github.com/west2-online/jwch v0.2.55
+	github.com/west2-online/yjsy v0.0.14
 	go.baoshuo.dev/llmfunc v0.0.2
 	go.etcd.io/etcd/client/v3 v3.6.8
 	go.opentelemetry.io/contrib/bridges/otelzap v0.21.0
