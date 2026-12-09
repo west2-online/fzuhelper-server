@@ -73,31 +73,30 @@ func (s *ClassroomService) refreshEmptyRoomDate(stu *jwch.Student, date string, 
 		for _, req := range pending {
 			usage, err := stu.GetClassroomUsage(s.ctx, req)
 			if err != nil {
-				logger.WithCtx(s.ctx).Errorf("query classrooms %s %s: %v", date, req.Campus, err)
-				if attempt < attempts-1 {
-					retry = append(retry, req)
+				logger.WithCtx(s.ctx).Warnf("query classrooms %s %s: %v", date, req.Campus, err)
+			} else {
+				req.Term = usage.Term
+				req.Buildings = nil
+				for _, room := range usage.Rooms {
+					if room.Error != nil {
+						req.Buildings = append(req.Buildings, room.Building)
+						continue
+					}
+					roomsByCampus[req.Campus] = append(roomsByCampus[req.Campus], room)
+				}
+				if len(req.Buildings) == 0 {
+					s.saveAvailability(date, req.Campus, pack.BuildUsageRooms(roomsByCampus[req.Campus], req.Campus))
 					continue
 				}
-				logger.WithCtx(s.ctx).Errorf("classrooms %s %s failed buildings: %v", date, req.Campus, req.Buildings)
-				s.saveAvailability(date, req.Campus, nil)
-				continue
 			}
 
-			req.Term = usage.Term
-			req.Buildings = nil
-			for _, room := range usage.Rooms {
-				if room.Error != nil {
-					req.Buildings = append(req.Buildings, room.Building)
-					continue
-				}
-				roomsByCampus[req.Campus] = append(roomsByCampus[req.Campus], room)
-			}
-			if len(req.Buildings) == 0 {
-				s.saveAvailability(date, req.Campus, pack.BuildUsageRooms(roomsByCampus[req.Campus], req.Campus))
-				continue
-			}
 			if attempt < attempts-1 {
 				retry = append(retry, req)
+				continue
+			}
+			if rooms := roomsByCampus[req.Campus]; len(rooms) > 0 {
+				logger.WithCtx(s.ctx).Warnf("classrooms %s %s using partial results, failed buildings: %v", date, req.Campus, req.Buildings)
+				s.saveAvailability(date, req.Campus, pack.BuildUsageRooms(rooms, req.Campus))
 				continue
 			}
 			logger.WithCtx(s.ctx).Errorf("classrooms %s %s failed buildings: %v", date, req.Campus, req.Buildings)

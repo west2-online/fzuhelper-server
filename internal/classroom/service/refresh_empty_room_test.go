@@ -49,6 +49,7 @@ type sourceState struct {
 	alwaysFail      bool
 	allFail         bool
 	topLevelError   bool
+	retryPageError  bool
 	empty           bool
 }
 
@@ -75,6 +76,9 @@ func fixtures(t *testing.T) (*sourceState, *cacheState, *ClassroomService) {
 	t.Cleanup(func() { buildings.UnPatch() })
 	usage := mockey.Mock((*jwch.Student).GetClassroomUsage).To(func(_ *jwch.Student, _ context.Context, req jwch.ClassroomUsageReq) (*jwch.ClassroomUsage, error) {
 		s.requests = append(s.requests, req)
+		if s.retryPageError && req.Term != "" {
+			return nil, errors.New("retry page unavailable")
+		}
 		result := &jwch.ClassroomUsage{Date: req.Date, Term: "202601"}
 		if s.empty {
 			return result, nil
@@ -149,16 +153,22 @@ func TestRefreshEmptyRoomDateEmptyCampus(t *testing.T) {
 	require.Empty(t, cache.failures)
 }
 
-func TestRefreshEmptyRoomDateMarksPersistentFailure(t *testing.T) {
-	source, cache, runner := fixtures(t)
-	source.alwaysFail = true
-	runner.refreshEmptyRoomDate(jwch.NewStudent(), "2026-10-17", []string{"旗山校区", "铜盘校区"})
-	require.Len(t, source.requests, 4)
-	require.Empty(t, cache.days, "失败楼未补齐时不能发布部分数据")
-	require.Equal(t, map[string]bool{
-		"classroom:availability:2026-10-17:旗山校区": true,
-		"classroom:availability:2026-10-17:铜盘校区": true,
-	}, cache.failures)
+func TestRefreshEmptyRoomDateKeepsPartialResults(t *testing.T) {
+	for _, retryPageError := range []bool{false, true} {
+		t.Run(fmt.Sprint(retryPageError), func(t *testing.T) {
+			source, cache, runner := fixtures(t)
+			source.alwaysFail = true
+			source.retryPageError = retryPageError
+			runner.refreshEmptyRoomDate(jwch.NewStudent(), "2026-10-17", []string{"旗山校区", "铜盘校区"})
+			require.Len(t, source.requests, 4)
+			require.Zero(t, cache.failureWrites)
+			require.Len(t, cache.days["classroom:availability:2026-10-17:旗山校区"], len(jwchConstants.BuildingArray)-1)
+			rooms := cache.days["classroom:availability:2026-10-17:铜盘校区"]
+			require.Len(t, rooms, 2)
+			require.Equal(t, "铜盘校区楼A-101", rooms[0].Location)
+			require.Equal(t, "铜盘校区楼C-101", rooms[1].Location)
+		})
+	}
 }
 
 func TestRefreshEmptyRoomDateRetriesBuildingList(t *testing.T) {
@@ -230,7 +240,7 @@ func TestRefreshEmptyRoomDateFailureMarkerWriteDoesNotStopBatch(t *testing.T) {
 		t.Run(fmt.Sprint(listFailure), func(t *testing.T) {
 			source, cache, runner := fixtures(t)
 			source.listAlwaysFails = listFailure
-			source.alwaysFail = !listFailure
+			source.allFail = !listFailure
 			cache.failureErr = assert.AnError
 			runner.refreshEmptyRoomDate(jwch.NewStudent(), "2026-11-13", []string{"晋江校区", "铜盘校区"})
 			require.Equal(t, 2, cache.failureWrites)
