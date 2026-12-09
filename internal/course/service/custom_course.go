@@ -82,7 +82,7 @@ func (s *CourseService) UpsertCustomCourse(ctx context.Context, stuID string, lo
 			return "", fmt.Errorf("service.UpsertCustomCourse: failed to get term list: %w", err)
 		}
 		if !slices.Contains(terms, req.Term) {
-			return "", fmt.Errorf("service.UpsertCustomCourse: Invalid term")
+			return "", errno.NewErrNo(errno.ParamInvalidCode, "service.UpsertCustomCourse: Invalid term")
 		}
 	} else {
 		terms, err := s.GetTermsList(loginData)
@@ -91,7 +91,7 @@ func (s *CourseService) UpsertCustomCourse(ctx context.Context, stuID string, lo
 		}
 		if !slices.Contains(terms, req.Term) {
 			fmt.Println(terms)
-			return "", fmt.Errorf("service.UpsertCustomCourse: Invalid term")
+			return "", errno.NewErrNo(errno.ParamInvalidCode, "service.UpsertCustomCourse: Invalid term")
 		}
 	}
 

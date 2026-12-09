@@ -26,6 +26,7 @@ import (
 	"github.com/west2-online/fzuhelper-server/pkg/base"
 	metainfoContext "github.com/west2-online/fzuhelper-server/pkg/base/context"
 	"github.com/west2-online/fzuhelper-server/pkg/constants"
+	"github.com/west2-online/fzuhelper-server/pkg/errno"
 	"github.com/west2-online/fzuhelper-server/pkg/logger"
 	"github.com/west2-online/fzuhelper-server/pkg/singleflight"
 	"github.com/west2-online/fzuhelper-server/pkg/taskqueue"
@@ -59,7 +60,7 @@ func (s *CourseServiceImpl) GetCourseList(ctx context.Context, req *course.Cours
 		yjsTerm, transErr := utils.TransformSemester(req.Term)
 		if transErr != nil {
 			logger.WithCtx(ctx).Errorf("Course.GetCourseList: TransformSemester failed: %v", transErr)
-			resp.Base = base.BuildBaseResp(fmt.Errorf("Course.GetCourseList: Invalid term: %w", transErr))
+			resp.Base = base.BuildBaseResp(errno.Errorf(errno.ParamInvalidCode, "Course.GetCourseList: Invalid term: %v", transErr))
 			return resp, nil
 		}
 		req.Term = yjsTerm

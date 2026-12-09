@@ -21,6 +21,7 @@ import (
 
 	loginmodel "github.com/west2-online/fzuhelper-server/kitex_gen/model"
 	"github.com/west2-online/fzuhelper-server/pkg/base/context"
+	"github.com/west2-online/fzuhelper-server/pkg/errno"
 	"github.com/west2-online/fzuhelper-server/pkg/taskqueue"
 )
 
@@ -31,7 +32,7 @@ func (s *UserService) DeleteUserFriend(loginData *loginmodel.LoginData, targetSt
 		return fmt.Errorf("service.GetRelationByUserId: %w", err)
 	}
 	if !ok {
-		return fmt.Errorf("不存在该好友")
+		return errno.NewErrNo(errno.BizNotExist, "不存在该好友")
 	}
 	if err = s.db.User.DeleteRelation(s.ctx, stuId, targetStuId); err != nil {
 		return fmt.Errorf("service.DeleteRelation: %w", err)

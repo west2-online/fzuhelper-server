@@ -28,6 +28,7 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
+	"github.com/west2-online/fzuhelper-server/pkg/constants"
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
 )
 
@@ -378,7 +379,7 @@ func TestRecordBizCodeOnSpan(t *testing.T) {
 
 			spans := exporter.GetSpans()
 			if assert.Len(t, spans, 1) {
-				assert.Contains(t, spans[0].Attributes, attribute.Int64("biz.code", tc.expected))
+				assert.Contains(t, spans[0].Attributes, attribute.Int64(constants.AttributeBizCode, tc.expected))
 			}
 		})
 	}
