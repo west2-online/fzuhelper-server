@@ -27,7 +27,6 @@ import (
 	"github.com/west2-online/fzuhelper-server/kitex_gen/common"
 	"github.com/west2-online/fzuhelper-server/kitex_gen/course"
 	rpcmodel "github.com/west2-online/fzuhelper-server/kitex_gen/model"
-	"github.com/west2-online/fzuhelper-server/pkg/base"
 	"github.com/west2-online/fzuhelper-server/pkg/db/model"
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
 	"github.com/west2-online/fzuhelper-server/pkg/logger"
@@ -52,8 +51,7 @@ func (s *CourseService) GetAutoAdjustCourseList(term string) ([]*model.AutoAdjus
 	}
 
 	s.taskQueue.Add(fmt.Sprintf("cacheAutoAdjustCourseList:%s", term), taskqueue.QueueTask{Execute: func() error {
-		err := s.cache.Course.SetAutoAdjustCourseListCache(s.ctx, key, list)
-		return base.HandleJwchError(err)
+		return s.cache.Course.SetAutoAdjustCourseListCache(s.ctx, key, list)
 	}})
 
 	return list, nil
@@ -223,10 +221,9 @@ func (s *CourseService) refreshAutoAdjustCourseCache(terms map[string]struct{}) 
 			key := s.cache.Course.AutoAdjustCourseKey(term)
 			list, err := s.db.Course.GetAutoAdjustCourseListByTerm(s.ctx, term)
 			if err != nil {
-				return base.HandleJwchError(err)
+				return err
 			}
-			err = s.cache.Course.SetAutoAdjustCourseListCache(s.ctx, key, list)
-			return base.HandleJwchError(err)
+			return s.cache.Course.SetAutoAdjustCourseListCache(s.ctx, key, list)
 		}})
 	}
 }

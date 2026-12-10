@@ -97,6 +97,9 @@ func HandleJwchError(err error) error {
 			return errno.NewErrNo(errno.BizJwchCookieExceptionCode, jwchErr.ErrorMsg)
 		}
 	}
+	if jwchErrno.IsTimeout(err) {
+		return errno.JwchTimeoutError
+	}
 	return err
 }
 
@@ -116,6 +119,9 @@ func HandleYjsyError(err error) error {
 		case errors.Is(yjsyErr, yjsyErrno.CookieError):
 			return errno.NewErrNo(errno.BizJwchCookieExceptionCode, yjsyErr.ErrorMsg)
 		}
+	}
+	if yjsyErrno.IsTimeout(err) {
+		return errno.YjsyTimeoutError
 	}
 	return err
 }

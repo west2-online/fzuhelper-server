@@ -19,8 +19,8 @@ package service
 import (
 	"fmt"
 
+	"github.com/west2-online/fzuhelper-server/pkg/base"
 	"github.com/west2-online/fzuhelper-server/pkg/db/model"
-	"github.com/west2-online/fzuhelper-server/pkg/errno"
 	"github.com/west2-online/jwch"
 )
 
@@ -31,8 +31,8 @@ func (s *CommonService) GetNotice(pageNum int) (list []model.Notice, total int, 
 	}
 	// 爬取总页数
 	_, total, err = jwch.NewStudent().GetNoticeInfo(&jwch.NoticeInfoReq{PageNum: 1})
-	if err != nil {
-		return nil, 0, errno.Errorf(errno.InternalServiceErrorCode, "CommonService.GetNotice get total pages: %v", err)
+	if err = base.HandleJwchError(err); err != nil {
+		return nil, 0, fmt.Errorf("CommonService.GetNotice get total pages: %w", err)
 	}
 	return list, total, nil
 }

@@ -75,6 +75,12 @@ func TestGetTermsList(t *testing.T) {
 			expectError:   "assert.AnError",
 		},
 		{
+			name:          "cache read timeout",
+			cacheExist:    true,
+			cacheGetError: context.DeadlineExceeded,
+			expectError:   "Get terms cache fail: context deadline exceeded",
+		},
+		{
 			name:           "cache miss get terms error",
 			mockTermsError: assert.AnError,
 			expectError:    "Get terms fail",
