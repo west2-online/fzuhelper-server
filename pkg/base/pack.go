@@ -108,7 +108,7 @@ func HandleYjsyError(err error) error {
 		case yjsyErr.ErrorCode == yjsyErrno.YjsyTimeoutErrorCode:
 			hour := time.Now().In(constants.ChinaTZ).Hour()
 			if hour >= 21 || hour < 6 {
-				return errno.YjsyTimeoutError.WithMessage("研究生院夜间「21:00 ~ 06:00」暂停校外访问，期间无法同步数据，请于次日 06:00 后重试。")
+				return errno.YjsyTimeoutError.WithMessage("当前时段暂时无法连接研究生管理系统，请在早6点后重试或使用网页版系统查询相关信息")
 			}
 			return errno.YjsyTimeoutError
 		case yjsyErr.ErrorCode == yjsyErrno.HTTPQueryErrorCode:
