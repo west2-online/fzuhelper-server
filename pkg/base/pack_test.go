@@ -17,6 +17,7 @@ limitations under the License.
 package base
 
 import (
+	"context"
 	"fmt"
 	"strconv"
 	"testing"
@@ -24,6 +25,8 @@ import (
 	. "github.com/smartystreets/goconvey/convey"
 
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
+	jwchErrno "github.com/west2-online/jwch/errno"
+	yjsyErrno "github.com/west2-online/yjsy/errno"
 )
 
 func TestBuildBaseResp(t *testing.T) {
@@ -40,6 +43,11 @@ func TestBuildBaseResp(t *testing.T) {
 		errnoError := BuildBaseResp(errno.NewErrNo(200, "ok"))
 		So(errnoError.Code, ShouldEqual, int64(200))
 		So(errnoError.Msg, ShouldEqual, "ok")
+
+		jwchTimeout := jwchErrno.JwchTimeoutError.WithErr(context.DeadlineExceeded)
+		jwchResp := BuildBaseResp(fmt.Errorf("get course list: %w", HandleJwchError(jwchTimeout)))
+		So(jwchResp.Code, ShouldEqual, int64(errno.InternalTimeoutErrorCode))
+		So(jwchResp.Msg, ShouldEqual, errno.JwchTimeoutError.ErrorMsg)
 	})
 }
 
@@ -48,6 +56,17 @@ func TestBuildSuccessResp(t *testing.T) {
 		r := BuildSuccessResp()
 		So(r.Code, ShouldEqual, int64(errno.SuccessCode))
 		So(r.Msg, ShouldEqual, errno.Success.ErrorMsg)
+	})
+}
+
+func TestHandleSDKRequestErrors(t *testing.T) {
+	Convey("SDK request errors become internal service errors", t, func() {
+		cause := fmt.Errorf("connection refused")
+		jwchErr := jwchErrno.JwchNetworkError.WithErr(cause)
+		So(HandleJwchError(jwchErr), ShouldResemble, errno.InternalServiceError.WithMessage(jwchErr.Error()))
+
+		yjsyErr := yjsyErrno.HTTPQueryError.WithErr(cause)
+		So(HandleYjsyError(yjsyErr), ShouldResemble, errno.InternalServiceError.WithMessage(yjsyErr.Error()))
 	})
 }
 

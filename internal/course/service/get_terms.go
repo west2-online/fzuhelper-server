@@ -37,7 +37,7 @@ func (s *CourseService) GetTermsList(loginData *loginmodel.LoginData) ([]string,
 	key := fmt.Sprintf("terms:%s", stuId)
 	if s.cache.IsKeyExist(s.ctx, key) {
 		terms, err := s.cache.Course.GetTermsCache(s.ctx, key)
-		if err = base.HandleJwchError(err); err != nil {
+		if err != nil {
 			return nil, fmt.Errorf("service.GetTermList: Get terms cache fail: %w", err)
 		}
 		return terms, nil
@@ -49,8 +49,7 @@ func (s *CourseService) GetTermsList(loginData *loginmodel.LoginData) ([]string,
 		return nil, fmt.Errorf("service.GetTermList: Get terms fail: %w", err)
 	}
 	s.taskQueue.Add(fmt.Sprintf("setTermsCache:%s", stuId), taskqueue.QueueTask{Execute: func() error {
-		err = s.cache.Course.SetTermsCache(s.ctx, key, terms.Terms)
-		return base.HandleJwchError(err)
+		return s.cache.Course.SetTermsCache(s.ctx, key, terms.Terms)
 	}})
 	s.taskQueue.Add(fmt.Sprintf("putTerms:%s", stuId), taskqueue.QueueTask{Execute: func() error {
 		return s.putTermToDatabase(stuId, pack.BuildTermOnDB(terms.Terms))

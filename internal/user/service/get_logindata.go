@@ -18,6 +18,7 @@ package service
 
 import (
 	"github.com/west2-online/fzuhelper-server/kitex_gen/user"
+	"github.com/west2-online/fzuhelper-server/pkg/base"
 	"github.com/west2-online/fzuhelper-server/pkg/utils"
 	"github.com/west2-online/jwch"
 )
@@ -26,7 +27,7 @@ import (
 func (s *UserService) GetLoginData(req *user.GetLoginDataRequest) (string, string, error) {
 	stu := jwch.NewStudent().WithUser(req.Id, req.Password)
 	id, rawCookies, err := stu.GetIdentifierAndCookies()
-	if err != nil {
+	if err = base.HandleJwchError(err); err != nil {
 		return "", "", err
 	}
 	return id, utils.ParseCookiesToString(rawCookies), nil

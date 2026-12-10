@@ -42,7 +42,9 @@ import (
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
 	"github.com/west2-online/fzuhelper-server/pkg/utils"
 	"github.com/west2-online/jwch"
+	jwchErrno "github.com/west2-online/jwch/errno"
 	"github.com/west2-online/yjsy"
+	yjsyErrno "github.com/west2-online/yjsy/errno"
 )
 
 func TestGetLoginData(t *testing.T) {
@@ -217,6 +219,19 @@ func TestGetToken(t *testing.T) {
 			url:            "/api/v1/login/access-token",
 			isGraduate:     true,
 			mockCheckError: errno.AuthError,
+			expectContains: `"code":"30001","message":"(yjsy) check id and session failed`,
+		},
+		{
+			name:           "jwch session timeout",
+			url:            "/api/v1/login/access-token",
+			mockCheckError: jwchErrno.JwchTimeoutError.WithErr(context.DeadlineExceeded),
+			expectContains: `"code":"30001","message":"(jwch) check id and session failed`,
+		},
+		{
+			name:           "yjsy session timeout",
+			url:            "/api/v1/login/access-token",
+			isGraduate:     true,
+			mockCheckError: yjsyErrno.YjsyTimeoutError.WithErr(context.DeadlineExceeded),
 			expectContains: `"code":"30001","message":"(yjsy) check id and session failed`,
 		},
 		{

@@ -18,15 +18,17 @@ package service
 
 import (
 	"context"
-	"fmt"
 	"testing"
 
 	"github.com/bytedance/mockey"
 	. "github.com/smartystreets/goconvey/convey"
 
 	"github.com/west2-online/fzuhelper-server/kitex_gen/model"
+	"github.com/west2-online/fzuhelper-server/pkg/base"
 	baseContext "github.com/west2-online/fzuhelper-server/pkg/base/context"
+	"github.com/west2-online/fzuhelper-server/pkg/errno"
 	"github.com/west2-online/jwch"
+	jwchErrno "github.com/west2-online/jwch/errno"
 )
 
 func TestAcademicService_GetPlan(t *testing.T) {
@@ -44,29 +46,32 @@ func TestAcademicService_GetPlan(t *testing.T) {
 			So(err, ShouldNotBeNil)
 		})
 
-		Convey("should return error when remote service is unavailable", func() {
-			// Given: 已登录用户但远程服务不可用
-			testLoginData := &model.LoginData{
-				Id:      "test_student_id",
-				Cookies: "test_session=abc123",
-			}
+		for _, tc := range []struct {
+			name string
+			err  error
+			code int64
+		}{
+			{"network error", jwchErrno.JwchNetworkError, errno.InternalServiceErrorCode},
+			{"expired cookie", jwchErrno.CookieError, errno.BizJwchCookieExceptionCode},
+			{"upstream timeout", jwchErrno.JwchTimeoutError.WithErr(context.DeadlineExceeded), errno.InternalTimeoutErrorCode},
+		} {
+			Convey(tc.name, func() {
+				getPlanPatch := mockey.Mock((*jwch.Student).GetCultivatePlan).Return("", tc.err).Build()
+				defer getPlanPatch.UnPatch()
+				ctx := baseContext.WithLoginData(context.Background(), &model.LoginData{
+					Id:      "test_student_id",
+					Cookies: "test_session=abc123",
+				})
+				service := &AcademicService{ctx: ctx}
 
-			getPlanPatch := mockey.Mock((*jwch.Student).GetCultivatePlan).Return(
-				"", fmt.Errorf("cultivate plan not found"),
-			).Build()
-			defer getPlanPatch.UnPatch()
+				result, err := service.GetPlan()
 
-			ctx := baseContext.WithLoginData(context.Background(), testLoginData)
-			service := &AcademicService{ctx: ctx}
-
-			// When: 尝试获取培养计划
-			result, err := service.GetPlan()
-
-			// Then: 应该返回网络错误
-			So(result, ShouldEqual, "")
-			So(err, ShouldNotBeNil)
-			So(err.Error(), ShouldContainSubstring, "AcademicService.GetPlan")
-		})
+				So(result, ShouldEqual, "")
+				So(err, ShouldNotBeNil)
+				So(err.Error(), ShouldContainSubstring, "AcademicService.GetPlan")
+				So(base.BuildBaseResp(err).Code, ShouldEqual, tc.code)
+			})
+		}
 
 		Convey("should return error when URL format is invalid", func() {
 			// Given: 已登录用户但返回的URL格式不正确

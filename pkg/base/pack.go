@@ -19,6 +19,7 @@ package base
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"go.uber.org/zap"
 
@@ -81,29 +82,46 @@ func BuildRespAndLog(err error) *model.BaseResp {
 	}
 }
 
-// HandleJwchError 对于jwch库返回的错误类型，需要使用 HandleJwchError 来保留 cookie 异常
+// HandleJwchError 转换教务处的网络、超时、会话和评教错误
 func HandleJwchError(err error) error {
 	var jwchErr jwchErrno.ErrNo
 	if errors.As(err, &jwchErr) {
-		if errors.Is(jwchErr, jwchErrno.EvaluationNotFoundError) {
+		switch {
+		case jwchErr.ErrorCode == jwchErrno.JwchTimeoutErrorCode:
+			return errno.JwchTimeoutError
+		case jwchErr.ErrorCode == jwchErrno.JwchNetworkErrorCode:
+			return errno.InternalServiceError.WithMessage(err.Error())
+		case errors.Is(jwchErr, jwchErrno.EvaluationNotFoundError):
 			return errno.EvaluationNotFoundError
-		}
-	}
-	if errors.As(err, &jwchErr) {
-		if errors.Is(jwchErr, jwchErrno.CookieError) {
+		case errors.Is(jwchErr, jwchErrno.CookieError):
 			return errno.NewErrNo(errno.BizJwchCookieExceptionCode, jwchErr.ErrorMsg)
 		}
+	}
+	if jwchErrno.IsTimeout(err) {
+		return errno.JwchTimeoutError
 	}
 	return err
 }
 
-// HandleYjsyError 对于yjsy库返回的错误类型，需要使用 HandleYjsyError 来保留 cookie 异常
+// HandleYjsyError 转换研究生院的请求、超时和会话错误
 func HandleYjsyError(err error) error {
 	var yjsyErr yjsyErrno.ErrNo
 	if errors.As(err, &yjsyErr) {
-		if errors.Is(yjsyErr, yjsyErrno.CookieError) {
+		switch {
+		case yjsyErr.ErrorCode == yjsyErrno.YjsyTimeoutErrorCode:
+			hour := time.Now().In(constants.ChinaTZ).Hour()
+			if hour >= 21 || hour < 6 {
+				return errno.YjsyTimeoutError.WithMessage("当前时段暂时无法连接研究生管理系统，请在早6点后重试或使用网页版系统查询相关信息")
+			}
+			return errno.YjsyTimeoutError
+		case yjsyErr.ErrorCode == yjsyErrno.HTTPQueryErrorCode:
+			return errno.InternalServiceError.WithMessage(err.Error())
+		case errors.Is(yjsyErr, yjsyErrno.CookieError):
 			return errno.NewErrNo(errno.BizJwchCookieExceptionCode, yjsyErr.ErrorMsg)
 		}
+	}
+	if yjsyErrno.IsTimeout(err) {
+		return errno.YjsyTimeoutError
 	}
 	return err
 }

@@ -48,6 +48,8 @@ var (
 
 	// jwch
 	EvaluationNotFoundError = NewErrNo(BizJwchEvaluationNotFoundCode, "请先对任课教师进行评价") // jwch 未进行评测
+	JwchTimeoutError        = NewErrNo(InternalTimeoutErrorCode, "教务处请求超时，请稍后重试")
+	YjsyTimeoutError        = NewErrNo(InternalTimeoutErrorCode, "研究生院请求超时，请稍后重试")
 
 	// course
 	CustomCourseNotFoundError = NewErrNo(BizErrorCode, "自定义课程不存在")

@@ -18,6 +18,7 @@ package service
 
 import (
 	"context"
+	"net/url"
 	"testing"
 	"time"
 
@@ -28,6 +29,7 @@ import (
 	"github.com/west2-online/fzuhelper-server/pkg/db"
 	"github.com/west2-online/fzuhelper-server/pkg/db/model"
 	"github.com/west2-online/fzuhelper-server/pkg/db/notice"
+	"github.com/west2-online/fzuhelper-server/pkg/errno"
 	"github.com/west2-online/fzuhelper-server/pkg/taskqueue"
 	"github.com/west2-online/jwch"
 )
@@ -43,6 +45,7 @@ func TestGetNotice(t *testing.T) {
 		expectList    []model.Notice
 		expectTotal   int
 		expectError   string
+		expectCode    int64
 	}
 
 	// 准备 mock 数据
@@ -65,13 +68,23 @@ func TestGetNotice(t *testing.T) {
 			pageNum:     1,
 			mockDBError: assert.AnError,
 			expectError: "CommonService.GetNotice get notice from database",
+			expectCode:  errno.InternalServiceErrorCode,
 		},
 		{
 			name:          "JwchGetError",
 			pageNum:       1,
 			mockDBResult:  mockNotices,
 			mockJwchError: assert.AnError,
-			expectError:   "CommonService.GetNotice get notice info error",
+			expectError:   "CommonService.GetNotice get total pages",
+			expectCode:    errno.InternalServiceErrorCode,
+		},
+		{
+			name:          "JwchRequestTimeout",
+			pageNum:       1,
+			mockDBResult:  mockNotices,
+			mockJwchError: &url.Error{Op: "Get", Err: context.DeadlineExceeded},
+			expectError:   "CommonService.GetNotice get total pages",
+			expectCode:    errno.InternalTimeoutErrorCode,
 		},
 	}
 
@@ -92,6 +105,7 @@ func TestGetNotice(t *testing.T) {
 
 			if tc.expectError != "" {
 				assert.ErrorContains(t, err, tc.expectError)
+				assert.Equal(t, tc.expectCode, base.BuildBaseResp(err).Code)
 				assert.Equal(t, 0, total)
 			} else {
 				assert.Nil(t, err)

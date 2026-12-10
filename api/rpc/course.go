@@ -91,7 +91,7 @@ func GetFriendCourseRPC(ctx context.Context, req *course.GetFriendCourseRequest)
 		return nil, errno.InternalServiceError.WithMessage(err.Error())
 	}
 	if err = utils.HandleBaseRespWithCookie(resp.Base); err != nil {
-		return nil, errno.BizError.WithMessage("查看好友课表失败: " + resp.Base.Msg)
+		return nil, err
 	}
 
 	return resp.Data, nil
@@ -104,7 +104,7 @@ func GetAutoAdjustCourseListRPC(ctx context.Context, req *course.GetAutoAdjustCo
 		return nil, errno.InternalServiceError.WithMessage(err.Error())
 	}
 	if err = utils.HandleBaseRespWithCookie(resp.Base); err != nil {
-		return nil, errno.BizError.WithMessage("获取自动调课列表失败: " + resp.Base.Msg)
+		return nil, err
 	}
 
 	return resp.Data, nil
@@ -116,10 +116,7 @@ func UpdateAutoAdjustCourseRPC(ctx context.Context, req *course.UpdateAdjustCour
 		logger.WithCtx(ctx).Errorf("UpdateAutoAdjustCourseRPC: RPC called failed: %v", err.Error())
 		return errno.InternalServiceError.WithMessage(err.Error())
 	}
-	if err = utils.HandleBaseRespWithCookie(resp.Base); err != nil {
-		return errno.BizError.WithMessage("更新自动调课规则失败: " + resp.Base.Msg)
-	}
-	return nil
+	return utils.HandleBaseRespWithCookie(resp.Base)
 }
 
 func UpsertCustomCourseRPC(ctx context.Context, req *course.UpsertCustomCourseRequest) (*course.UpsertCustomCourseResponse, error) {
@@ -129,7 +126,7 @@ func UpsertCustomCourseRPC(ctx context.Context, req *course.UpsertCustomCourseRe
 		return nil, errno.InternalServiceError.WithMessage(err.Error())
 	}
 	if err = utils.HandleBaseRespWithCookie(resp.Base); err != nil {
-		return nil, errno.BizError.WithMessage("保存自定义课程失败: " + resp.Base.Msg)
+		return nil, err
 	}
 	return resp, nil
 }
@@ -140,8 +137,5 @@ func DeleteCustomCourseRPC(ctx context.Context, req *course.DeleteCustomCourseRe
 		logger.WithCtx(ctx).Errorf("DeleteCustomCourseRPC: RPC called failed: %v", err.Error())
 		return errno.InternalServiceError.WithMessage(err.Error())
 	}
-	if err = utils.HandleBaseRespWithCookie(resp.Base); err != nil {
-		return errno.BizError.WithMessage("删除自定义课程失败: " + resp.Base.Msg)
-	}
-	return nil
+	return utils.HandleBaseRespWithCookie(resp.Base)
 }

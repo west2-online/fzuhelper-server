@@ -41,8 +41,8 @@ func GetLoginDataRPC(ctx context.Context, req *user.GetLoginDataRequest) (string
 		logger.WithCtx(ctx).Errorf("GetLoginDataRPC: RPC called failed: %v", err.Error())
 		return "", "", errno.InternalServiceError.WithError(err)
 	}
-	if !utils.IsSuccess(resp.Base) {
-		return "", "", errno.BizError.WithMessage("教务处登录失败: " + resp.Base.Msg)
+	if err = utils.HandleBaseRespWithCookie(resp.Base); err != nil {
+		return "", "", err
 	}
 	return resp.Id, resp.Cookies, nil
 }
@@ -65,8 +65,8 @@ func GetLoginDataForYJSYRPC(ctx context.Context, req *user.GetLoginDataForYJSYRe
 		logger.WithCtx(ctx).Errorf("GetLoginDataRPC: RPC called failed: %v", err.Error())
 		return "", "", errno.InternalServiceError.WithError(err)
 	}
-	if !utils.IsSuccess(resp.Base) {
-		return "", "", errno.BizError.WithMessage("研究生管理系统登录失败: " + resp.Base.Msg)
+	if err = utils.HandleBaseRespWithCookie(resp.Base); err != nil {
+		return "", "", err
 	}
 	return resp.Id, resp.Cookies, nil
 }

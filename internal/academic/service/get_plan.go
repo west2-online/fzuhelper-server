@@ -35,7 +35,7 @@ func (s *AcademicService) GetPlan() (string, error) {
 	stu := jwch.NewStudent().WithLoginData(userHeader.Id, utils.ParseCookies(userHeader.Cookies))
 	url, err := stu.GetCultivatePlan()
 	if err = base.HandleJwchError(err); err != nil {
-		return "", fmt.Errorf("AcademicService.GetPlan error: %w", err)
+		return "", fmt.Errorf("AcademicService.GetPlan: %w", err)
 	}
 
 	/*
