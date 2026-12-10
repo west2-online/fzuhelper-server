@@ -586,8 +586,8 @@ github.com/twitchyliquid64/golang-asm v0.15.1 h1:SU5vSMR7hnwNxj24w34ZyCi/FmDZTkS
 github.com/twitchyliquid64/golang-asm v0.15.1/go.mod h1:a1lVb/DtPvCB8fslRZhAngC2+aY1QWCk3Cedj/Gdt08=
 github.com/urfave/cli v1.20.0/go.mod h1:70zkFmudgCuE/ngEzBv17Jvp/497gISqfk5gWijbERA=
 github.com/urfave/cli v1.22.1/go.mod h1:Gos4lmkARVdJ6EkW0WaNv/tZAAMe9V7XWyB60NtXRu0=
-github.com/west2-online/jwch v0.2.56 h1:mRi48y9LGdUrcAMK3j5Cou3FD2aNiXJ4wOiH0LaljUc=
-github.com/west2-online/jwch v0.2.56/go.mod h1:CcDqWkX27jGVpSoApGkJANBcIzUFCO+T4jmtU8hks7Y=
+github.com/west2-online/jwch v0.2.57 h1:6w+7xNMmPYz42pLZ3piOPlGJwPsZ+W0Fmb/ew42JOes=
+github.com/west2-online/jwch v0.2.57/go.mod h1:CcDqWkX27jGVpSoApGkJANBcIzUFCO+T4jmtU8hks7Y=
 github.com/west2-online/yjsy v0.0.15 h1:EhCvJRCeWCHaPDI3T2v4m6MEYtZtEIzGZPiZ/JIvC4o=
 github.com/west2-online/yjsy v0.0.15/go.mod h1:auEUfMv/iSCdq5TGrfUbnZkBMIQUqrf0/liSWt486rM=
 github.com/xdg-go/pbkdf2 v1.0.0 h1:Su7DPu48wXMwC3bs7MCNG+z4FhcyEuz5dlvchbq0B0c=
