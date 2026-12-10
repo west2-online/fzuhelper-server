@@ -23,8 +23,8 @@ import (
 	"testing"
 
 	"github.com/bytedance/mockey"
+	"github.com/bytedance/sonic"
 	"github.com/cloudwego/hertz/pkg/common/config"
-	"github.com/cloudwego/hertz/pkg/common/json"
 	"github.com/cloudwego/hertz/pkg/common/ut"
 	"github.com/cloudwego/hertz/pkg/protocol/consts"
 	"github.com/cloudwego/hertz/pkg/route"
@@ -146,7 +146,7 @@ func TestListDirFiles(t *testing.T) {
 		},
 	}
 
-	data, err := json.Marshal(expectedUpYunResult)
+	data, err := sonic.Marshal(expectedUpYunResult)
 	assert.NoError(t, err)
 
 	testCases := []TestCase{
@@ -296,7 +296,7 @@ func TestListDirFilesForAndroid(t *testing.T) {
 		},
 	}
 
-	data, err := json.Marshal(expectedUpYunResult)
+	data, err := sonic.Marshal(expectedUpYunResult)
 	assert.NoError(t, err)
 
 	testCases := []TestCase{

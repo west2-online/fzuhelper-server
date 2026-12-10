@@ -17,7 +17,6 @@ limitations under the License.
 package logger
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"runtime"
@@ -26,6 +25,7 @@ import (
 	"time"
 
 	. "github.com/bytedance/mockey"
+	"github.com/bytedance/sonic"
 	. "github.com/smartystreets/goconvey/convey"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
@@ -77,8 +77,8 @@ func Test_updateLogger(t *testing.T) {
 					Source  string `json:"source"`
 				}
 				var infoResult, errorResult Result
-				So(json.Unmarshal(infoLogB, &infoResult), ShouldBeNil)
-				So(json.Unmarshal(errorLogB, &errorResult), ShouldBeNil)
+				So(sonic.Unmarshal(infoLogB, &infoResult), ShouldBeNil)
+				So(sonic.Unmarshal(errorLogB, &errorResult), ShouldBeNil)
 
 				So(infoResult.Level, ShouldEqual, "INFO")
 				So(errorResult.Level, ShouldEqual, "ERROR")
