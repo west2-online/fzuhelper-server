@@ -18,8 +18,9 @@ package classroom
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+
+	"github.com/bytedance/sonic"
 
 	"github.com/west2-online/fzuhelper-server/pkg/base/environment"
 	"github.com/west2-online/fzuhelper-server/pkg/constants"
@@ -29,7 +30,7 @@ func (c *CacheClassroom) SetEmptyRoomCache(ctx context.Context, key string, empt
 	if environment.IsTestEnvironment() {
 		return nil
 	}
-	emptyRoomJson, err := json.Marshal(emptyRoomList)
+	emptyRoomJson, err := sonic.Marshal(emptyRoomList)
 	if err != nil {
 		return fmt.Errorf("dal.SetEmptyRoomCache: Marshal rooms info failed: %w", err)
 	}

@@ -17,11 +17,11 @@ limitations under the License.
 package service
 
 import (
-	"encoding/json"
 	"fmt"
 	"testing"
 
 	"github.com/bytedance/mockey"
+	"github.com/bytedance/sonic"
 	"github.com/stretchr/testify/assert"
 
 	"github.com/west2-online/fzuhelper-server/internal/version/pack"
@@ -39,7 +39,7 @@ func TestGetReleaseVersion(t *testing.T) {
 
 	// 模拟数据
 	mockVersion := &pack.Version{Url: "http://example.com/release.apk", Version: "1.0.0"}
-	mockVersionBytes, _ := json.Marshal(mockVersion)
+	mockVersionBytes, _ := sonic.Marshal(mockVersion)
 
 	testCases := []testCase{
 		{
@@ -105,7 +105,7 @@ func TestGetBetaVersion(t *testing.T) {
 
 	// 模拟数据
 	mockVersion := &pack.Version{Url: "http://example.com/beta.apk", Version: "1.0.0"}
-	mockVersionBytes, _ := json.Marshal(mockVersion)
+	mockVersionBytes, _ := sonic.Marshal(mockVersion)
 
 	testCases := []testCase{
 		{

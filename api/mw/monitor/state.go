@@ -17,11 +17,11 @@ limitations under the License.
 package monitor
 
 import (
-	"encoding/json"
 	"strconv"
 	"sync"
 	"time"
 
+	"github.com/bytedance/sonic"
 	"go.uber.org/zap"
 
 	"github.com/west2-online/fzuhelper-server/pkg/errno"
@@ -216,7 +216,7 @@ func responseCode(responseBody []byte) (int64, bool) {
 	var payload struct {
 		Code any `json:"code"`
 	}
-	if err := json.Unmarshal(responseBody, &payload); err != nil {
+	if err := sonic.Unmarshal(responseBody, &payload); err != nil {
 		return 0, false
 	}
 

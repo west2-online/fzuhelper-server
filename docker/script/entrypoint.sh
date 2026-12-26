@@ -16,7 +16,13 @@
 # 请不要直接执行这个脚本，这个脚本应当由 Makefile/Dockerfile 接管
 
 #! /usr/bin/env bash
-CURDIR=$(pwd)
+if [ -n "$1" ]; then
+    SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
+    CURDIR=$(cd "$SCRIPT_DIR/../.." && pwd)
+    cd "$CURDIR" || exit 1
+else
+    CURDIR=$(pwd)
+fi
 
 # 此处只涉及 Kitex，但是 Hertz 使用这个没有影响，保留即可
 export KITEX_RUNTIME_ROOT=$CURDIR
@@ -38,5 +44,16 @@ fi
 : ${ETCD_ADDR:="localhost:2379"}
 export ETCD_ADDR
 
-# 这个 SERVICE 环境变量会自动地由 Dockerfile/Makefile 设置
+# 本地启动从参数读取服务名，容器使用 SERVICE 环境变量。
+if [ -n "$1" ]; then
+    export SERVICE="$1"
+    "$CURDIR/output/$SERVICE/fzuhelper-$SERVICE"
+    status=$?
+    echo "[entrypoint] $SERVICE exited with code $status"
+    if command -v cygpath >/dev/null 2>&1; then
+        exec bash
+    fi
+    exec "${SHELL:-bash}"
+fi
+
 exec "$CURDIR/output/$SERVICE/fzuhelper-$SERVICE"

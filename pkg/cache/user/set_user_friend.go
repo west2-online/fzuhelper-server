@@ -18,9 +18,10 @@ package user
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"time"
+
+	"github.com/bytedance/sonic"
 
 	"github.com/west2-online/fzuhelper-server/pkg/base/environment"
 	"github.com/west2-online/fzuhelper-server/pkg/constants"
@@ -89,7 +90,7 @@ func (c *CacheUser) SetUserFriendListCache(ctx context.Context, stuId string, fr
 	pipe.Del(ctx, userFriendKey)
 	// Then set new friend list
 	for _, friend := range friendList {
-		val, err := json.Marshal(userFriendCacheValue{
+		val, err := sonic.Marshal(userFriendCacheValue{
 			OrderSeq:  friend.OrderSeq,
 			CreatedAt: friend.CreatedAt.Unix(),
 		})

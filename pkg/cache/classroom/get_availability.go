@@ -18,8 +18,9 @@ package classroom
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+
+	"github.com/bytedance/sonic"
 
 	"github.com/west2-online/fzuhelper-server/kitex_gen/model"
 )
@@ -31,7 +32,7 @@ func (c *CacheClassroom) GetAvailabilityCache(ctx context.Context, key string) (
 		return nil, fmt.Errorf("dal.GetAvailabilityCache: get cache failed: %w", err)
 	}
 	var rooms []*model.Classroom
-	if err := json.Unmarshal(data, &rooms); err != nil {
+	if err := sonic.Unmarshal(data, &rooms); err != nil {
 		return nil, fmt.Errorf("dal.GetAvailabilityCache: Unmarshal failed: %w", err)
 	}
 	return rooms, nil

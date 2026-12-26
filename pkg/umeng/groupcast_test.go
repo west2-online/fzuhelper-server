@@ -17,7 +17,6 @@ limitations under the License.
 package umeng
 
 import (
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -26,6 +25,7 @@ import (
 	"testing"
 
 	"github.com/bytedance/mockey"
+	"github.com/bytedance/sonic"
 	"github.com/stretchr/testify/assert"
 
 	"github.com/west2-online/fzuhelper-server/config"
@@ -153,11 +153,11 @@ func TestHarmonyGroupcastMessageJSON(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			data, err := json.Marshal(tt.msg)
+			data, err := sonic.Marshal(tt.msg)
 			assert.NoError(t, err)
 
 			var got map[string]any
-			assert.NoError(t, json.Unmarshal(data, &got))
+			assert.NoError(t, sonic.Unmarshal(data, &got))
 
 			assert.Equal(t, "harmony-appkey", got["appkey"])
 			assert.Equal(t, "groupcast", got["type"])

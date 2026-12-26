@@ -20,12 +20,12 @@ import (
 	"bytes"
 	"crypto/md5"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"time"
 
+	"github.com/bytedance/sonic"
 	"go.uber.org/zap"
 
 	"github.com/west2-online/fzuhelper-server/config"
@@ -90,8 +90,8 @@ func getXiaomiNoticeProperties(pushType string, keywords []string, notice config
 
 	// 小米推送要求 extra.template_param 是 JSON 字符串而非 JSON 对象，
 	// 例如 {"keywords1":"数据结构"}，MiPush 会按模板中预配置的 {$keywords1$} 变量拼装消息，
-	// 因此这里先用 json.Marshal 把 map 序列化成合法 JSON 字符串再随请求下发，
-	templateParam, err := json.Marshal(map[string]string{
+	// 因此这里先用 sonic.Marshal 把 map 序列化成合法 JSON 字符串再随请求下发，
+	templateParam, err := sonic.Marshal(map[string]string{
 		constants.UmengXiaomiTemplateKeyword: keywords[0],
 	})
 	if err != nil {
@@ -293,7 +293,7 @@ func SendHarmonyGroupcast(pushType, title, text, tag, description, deeplink stri
 
 // 通用广播发送逻辑
 func sendGroupcast(platform, pushType, tag, appMasterSecret string, message interface{}) error {
-	postBody, err := json.Marshal(message)
+	postBody, err := sonic.Marshal(message)
 	if err != nil {
 		return errno.Errorf(errno.InternalServiceErrorCode,
 			"umeng.sendGroupcast: %s failed to marshal JSON, push_type=%s tag=%s: %v", platform, pushType, tag, err)
@@ -330,7 +330,7 @@ func sendGroupcast(platform, pushType, tag, appMasterSecret string, message inte
 	}(resp.Body)
 
 	var response UmengResponse
-	if err = json.NewDecoder(resp.Body).Decode(&response); err != nil {
+	if err = sonic.ConfigDefault.NewDecoder(resp.Body).Decode(&response); err != nil {
 		return errno.Errorf(errno.InternalServiceErrorCode,
 			"umeng.sendGroupcast: %s failed to decode response, push_type=%s tag=%s http_status=%d cost=%v: %v",
 			platform, pushType, tag, resp.StatusCode, time.Since(start), err)

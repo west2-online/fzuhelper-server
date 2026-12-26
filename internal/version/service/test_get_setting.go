@@ -17,8 +17,9 @@ limitations under the License.
 package service
 
 import (
-	"encoding/json"
 	"fmt"
+
+	"github.com/bytedance/sonic"
 
 	"github.com/west2-online/fzuhelper-server/internal/version/pack"
 	"github.com/west2-online/fzuhelper-server/kitex_gen/version"
@@ -38,7 +39,7 @@ func (s *VersionService) TestSetting(req *version.GetTestRequest) (*[]byte, erro
 
 	// 绑定结构体
 	cloudSettings := new(pack.CloudSetting)
-	err = json.Unmarshal([]byte(noCommentSettingJson), cloudSettings)
+	err = sonic.UnmarshalString(noCommentSettingJson, cloudSettings)
 	if err != nil {
 		return nil, fmt.Errorf("VersionService.TestSetting error:%w", err)
 	}

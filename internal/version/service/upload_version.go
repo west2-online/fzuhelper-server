@@ -17,8 +17,9 @@ limitations under the License.
 package service
 
 import (
-	"encoding/json"
 	"fmt"
+
+	"github.com/bytedance/sonic"
 
 	"github.com/west2-online/fzuhelper-server/internal/version/pack"
 	"github.com/west2-online/fzuhelper-server/kitex_gen/version"
@@ -38,7 +39,7 @@ func (s *VersionService) UploadVersion(req *version.UploadRequest) error {
 		Feature: req.Feature,
 		Force:   req.Force,
 	}
-	jsonBytes, err := json.Marshal(v)
+	jsonBytes, err := sonic.Marshal(v)
 	if err != nil {
 		return fmt.Errorf("VersionService.UploadVersion json marshal err: %w", err)
 	}

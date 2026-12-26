@@ -19,11 +19,11 @@ package eshook
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"log"
 	"strings"
 	"time"
 
+	"github.com/bytedance/sonic"
 	elastic "github.com/elastic/go-elasticsearch/v7"
 	"github.com/elastic/go-elasticsearch/v7/esapi"
 	"go.uber.org/zap/zapcore"
@@ -74,7 +74,7 @@ func createMessage(entry *zapcore.Entry, hook *ElasticHook) *message {
 }
 
 func (hook *ElasticHook) Fire(entry zapcore.Entry) error {
-	data, err := json.Marshal(createMessage(&entry, hook))
+	data, err := sonic.Marshal(createMessage(&entry, hook))
 	if err != nil {
 		return err
 	}
@@ -91,7 +91,7 @@ func (hook *ElasticHook) Fire(entry zapcore.Entry) error {
 	}
 
 	var r map[string]interface{}
-	if err = json.NewDecoder(res.Body).Decode(&r); err != nil {
+	if err = sonic.ConfigDefault.NewDecoder(res.Body).Decode(&r); err != nil {
 		log.Printf("Error parsing the response body: %s", err)
 	} else {
 		if version, ok := r["_version"].(float64); ok {

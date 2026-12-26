@@ -18,8 +18,9 @@ package classroom
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+
+	"github.com/bytedance/sonic"
 )
 
 func (c *CacheClassroom) GetEmptyRoomCache(ctx context.Context, key string) (emptyRoomList []string, err error) {
@@ -27,7 +28,7 @@ func (c *CacheClassroom) GetEmptyRoomCache(ctx context.Context, key string) (emp
 	if err != nil {
 		return nil, fmt.Errorf("dal.GetEmptyRoomCache: Get rooms info failed: %w", err)
 	}
-	err = json.Unmarshal([]byte(data), &emptyRoomList)
+	err = sonic.UnmarshalString(data, &emptyRoomList)
 	if err != nil {
 		return nil, fmt.Errorf("dal.GetEmptyRoomCache: Unmarshal rooms info failed: %w", err)
 	}

@@ -17,11 +17,11 @@ limitations under the License.
 package service
 
 import (
-	"encoding/json"
 	"fmt"
 	"testing"
 
 	"github.com/bytedance/mockey"
+	"github.com/bytedance/sonic"
 	"github.com/stretchr/testify/assert"
 
 	"github.com/west2-online/fzuhelper-server/kitex_gen/version"
@@ -154,8 +154,8 @@ func TestUploadVersion(t *testing.T) {
 			// Mock utils.CheckPwd 方法
 			mockey.Mock(utils.CheckPwd).Return(tc.mockCheckPwd).Build()
 
-			// Mock json.Marshal when needed
-			mockey.Mock(json.Marshal).Return(nil, tc.mockMarshalError).Build()
+			// Mock sonic.Marshal when needed
+			mockey.Mock(sonic.Marshal).Return(nil, tc.mockMarshalError).Build()
 
 			// Mock cos.URlUploadFile 方法
 			mockey.Mock(cos.URlUploadFile).Return(tc.mockUploadError).Build()

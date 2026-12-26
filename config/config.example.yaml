@@ -159,7 +159,7 @@ elasticsearch:
 
 redis:
   addr: fzu-helper-redis:6379
-  password: fzu-helper
+  password: ''
 
 jaeger:
   addr: 127.0.0.1:6831

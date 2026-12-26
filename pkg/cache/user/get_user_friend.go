@@ -18,7 +18,6 @@ package user
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -26,6 +25,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bytedance/sonic"
 	"github.com/redis/go-redis/v9"
 
 	"github.com/west2-online/fzuhelper-server/pkg/constants"
@@ -77,7 +77,7 @@ func (c *CacheUser) GetUserFriendCache(ctx context.Context, key string) (friendL
 	friendList = make([]*model.UserFriend, 0, len(results))
 	for friendId, raw := range results {
 		var val userFriendCacheValue
-		if err := json.Unmarshal([]byte(raw), &val); err != nil {
+		if err := sonic.UnmarshalString(raw, &val); err != nil {
 			return nil, fmt.Errorf("dal.GetUserFriendCache: unmarshal failed for %s: %w", friendId, err)
 		}
 		friendList = append(friendList, &model.UserFriend{

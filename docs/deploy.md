@@ -13,15 +13,14 @@
 - Docker
   - 请参考 [Docker 官方文档](https://docs.docker.com/get-docker/) 安装 Docker。
   - 用于启动 MySQL、etcd、Redis 等服务。
-- tmux
+- tmux (Windows 下可用 `psmux` 替代)
   - 便于在终端中管理多个会话，提高运维效率。
   - Makefile 中的命令会默认在 tmux 中执行。
 
+- Make
+  - 用于执行 Makefile 中定义的各种命令，如启动服务、编译项目等。
+
 ## 本地部署
-
-### 预备操作
-
-修改 `config/config.yaml` 的配置，将数据库等配置的 ip 修改为 `localhost`（如果没有请新增这个文件）。配置示例请参考 `config.example.yaml`。
 
 ### 启动环境
 
@@ -31,57 +30,87 @@
 make clean-all
 ```
 
-#### kafka 环境准备（可选）
+#### 修改配置文件
 
-**注意**：这个脚本内含一个 Password，可以按需修改。
+复制示例配置生成 `config/config.yaml`：
 
 ```shell
-sh docker/script/generate_certs_for_kafka.sh
+cp config/config.example.yaml config/config.yaml
+```
+
+修改必要配置：
+
+```yaml
+server:
+  # 鉴权用的 ed25519 私钥
+  # openssl genpkey -algorithm ed25519
+  private-key: | # PKCS#8
+    -----BEGIN PRIVATE KEY-----
+    <替换为自己生成的密钥>
+    -----END PRIVATE KEY-----
+
+# 用于拉取公共信息的教务处账号
+defaultUser:
+  account: '<教务处学号>'
+  password: '<教务处密码>'
 ```
 
 #### 启动环境基础容器（数据库等）
 
 ```shell
 make env-up
+# make env-down  停止环境基础容器
 ```
 
-### 启动特定服务
+### 启动服务
 
 ```shell
-make <target>
+make <target>  启动特定服务
+make api course ... 支持启动多个服务
+make all  启动所有服务
+make kill  杀死所有服务
 ```
 
 `<target>` 为服务名称，即 `cmd` 目录下的文件夹名称。
 
+### 在 Apifox 中调试接口
+
+1. 切换环境：加入 Apifox 项目后，将环境切换为「开发环境」，即可开始本地调试
+2. 获取登录态：先调用 `内部用 / 登录` 接口登录个人账号，再调用 `鉴权 / 获取 Token` 接口获取访问令牌
+3. 调试业务接口：完成鉴权后，即可直接调试课表、学业等业务接口
+4. 凭证过期处理：若调试过程中遇到 `cookie` 过期，重新调用一次 `内部用 / 登录` 接口即可自动刷新环境变量
+
+> [!NOTE]
+> 登录与鉴权接口已配置自动提取脚本，`cookie`、`id` 和 `token` 会自动注入环境变量，无需手动复制
+
 ## 服务器部署
 
-_此部分供 west2-online 成员参考_
+> [!NOTE]
+> 此部分供 west2-online 成员参考
 
-先决条件: 服务器上已经安装并启动 Docker 服务。
+### 常规部署
 
-### 登录阿里云容器镜像服务
+日常部署直接在 [GitHub Actions](https://github.com/west2-online/fzuhelper-server/actions/workflows/deploy.yaml) 手动触发 `Deploy to Cloud Server` 工作流，勾选需要发布的服务即可。
 
-在开发机和服务器上都要登录阿里云的容器镜像仓库。
+工作流会自动并行构建对应服务的 Docker 镜像，推送到阿里云容器镜像仓库（ACR），然后 SSH 登录云服务器执行 `/home/srv/hack/docker-run.sh <target>` 拉取最新镜像并重启容器，不需要在本地手动推送镜像。
+
+### 新服务器初始化
+
+首次部署或新增服务器节点时，需先在服务器上安装并启动 Docker（以及 `jq`，供 `image-refresh.sh` 使用），再完成以下配置。
+
+#### 登录阿里云容器镜像服务
+
+在服务器上登录阿里云容器镜像仓库，以便拉取镜像：
 
 ```shell
 docker login --username=west2gold@aliyun.com registry.cn-hangzhou.aliyuncs.com
 ```
 
-密码请参阅 [飞书文档](https://west2-online.feishu.cn/wiki/Bnvhw9adGizcOFk5jRccOWnbn1g)（需要登录公司飞书账号且具备一定权限）。
+密码请参阅 [飞书文档](https://west2-online.feishu.cn/wiki/Bnvhw9adGizcOFk5jRccOWnbn1g)（需要登录飞书账号且具备一定权限）。
 
-### 上传镜像
+#### 拷贝相关文件
 
-现在切换到开发机上，cd 到项目的根目录下，然后执行以下命令：
-
-```shell
-make push-<target> # make push-api
-```
-
-开始运行命令后需要再次输入 `<target>` 作为确认，以防误操作。
-
-### 拷贝相关文件
-
-需要拷贝的文件清单如下，我们区分了核心节点和业务节点，这是基于分布式的设计。
+我们区分了核心节点和业务节点，这是基于分布式的设计。
 
 > 实际上并不是完全的分布式，毕竟是学校项目，我们没有企业那么多服务器，所以我们简单分为了核心节点和业务节点。
 >
@@ -90,23 +119,18 @@ make push-<target> # make push-api
 >
 > 这样的设计，在经费不足的时候也可以统一一个节点，适配性较高。
 
-| 文件                                                          | 路径                            |
-| ------------------------------------------------------------- | ------------------------------- |
-| （仅核心节点需要）mysql/redis 等基础环境搭建                  | ./docker/docker-compose.yml     |
-| （仅核心节点需要）etcd 持续监听配置及热更新（不需要手动调用） | ./docker/script/etcd-monitor.sh |
-| （仅核心节点需要）基础环境的 env 文件等                       | ./docker/env/                   |
-| （仅核心节点需要）配置文件（用于导入 etcd 中）                | ./config/config.yaml            |
-| 负责读取 ACR 镜像并做比对，遇到新版本则拉取下来（但不做更新） | ./hack/image-refresh.sh         |
-| 负责重启 doker 容器（往往和 image-refresh.sh 配合使用）       | ./hack/docker-run.sh            |
+将所需文件同步到云服务器的工作目录（工作流默认使用 `/home/srv/`）：
 
-需要将以上文件传送到云服务器的用户主目录（`~/`）下，可以使用 `rsync` 进行这项操作：
+- 核心节点：
+  - `./docker/docker-compose.yml`：MySQL、Redis、etcd 等基础环境搭建
+  - `./docker/script/etcd-monitor.sh`：etcd 持续监听配置及热更新（无需手动调用）
+  - `./docker/env/`：基础环境的 env 文件
+  - `./config/config.yaml`、`./config/sql/init.sql`：配置文件与初始化 SQL
+- 业务节点：
+  - `./hack/image-refresh.sh`：比对 ACR 镜像并拉取新版本
+  - `./hack/docker-run.sh`：拉取最新镜像并重启对应容器
 
-```shell
-rsync -avz ./docker/docker-compose.yml  <user>@<servier ip>:~/
-# rsync -avz src <user>@<server>:~/
-```
-
-完成后的目录结构应该与下面的结构类似：
+可以使用 `rsync` 上传，完成后目录结构类似如下：
 
 ```shell
 .
@@ -117,40 +141,24 @@ rsync -avz ./docker/docker-compose.yml  <user>@<servier ip>:~/
 │   │   ├── redis.env
 │   │   ├── mysql.env
 │   │   └── etcd.env
-│   ├── docker-compose.yaml
+│   └── docker-compose.yml
 ├── config
 │   ├── sql
 │   │   └── init.sql
 │   └── config.yaml
 └── hack
-    │── image-refresh.sh
+    ├── image-refresh.sh
     └── docker-run.sh
 ```
 
-### 启动容器
+在核心节点执行 `docker compose -f ./docker/docker-compose.yml up -d` 启动基础环境后，业务服务即可通过 GitHub Actions 部署。
 
-启动 `<target>` 服务容器：
+#### 手动重启容器（备用）
+
+如果需要跳过工作流直接在服务器上重启服务，可在 `/home/srv/hack` 目录下执行：
 
 ```shell
-bash ./hack/docker-run.sh <target>
+bash ./docker-run.sh <target>
 ```
 
-- `docker-run.sh` 脚本会先主动拉取最新的镜像，然后再启动容器。
-
-### 大致的流程图
-
-```mermaid
-flowchart TD
-    subgraph 开发机
-        A1[登录阿里云容器镜像服务]
-        A2[执行 make push-target 上传镜像]
-        A3[拷贝配置文件等到云服务器]
-    end
-
-    subgraph 云服务器
-        B1[登录阿里云容器镜像服务]
-        B2[运行 docker-run.sh <target> 启动服务容器]
-    end
-
-    A1 --> A2 --> A3 --> B1 --> B2
-```
+脚本会先拉取最新镜像，再重建并启动对应容器。
