@@ -18,11 +18,11 @@ package service
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"testing"
 
 	"github.com/bytedance/mockey"
+	"github.com/bytedance/sonic"
 	"github.com/stretchr/testify/assert"
 
 	"github.com/west2-online/fzuhelper-server/internal/version/pack"
@@ -73,7 +73,7 @@ func TestGetCloudSetting(t *testing.T) {
 			mockNoCommentJson:   `{"Plans":[{"Name":"Test Plan","Plan":{"key":"value"}}]}`,
 			mockNoCommentError:  nil,
 			mockCriteria:        &pack.Plan{Name: strPtr("Test Plan")},
-			mockPlanList:        []pack.Plan{{Name: strPtr("Test Plan"), Plan: json.RawMessage(mockPlanResult)}},
+			mockPlanList:        []pack.Plan{{Name: strPtr("Test Plan"), Plan: sonic.NoCopyRawMessage(mockPlanResult)}},
 			expectResult:        &mockPlanResult,
 			expectError:         "",
 		},
@@ -87,7 +87,7 @@ func TestGetCloudSetting(t *testing.T) {
 			mockNoCommentJson:   `{"Plans":[{"Name":"Other Plan","Plan":{"key":"value"}}]}`,
 			mockNoCommentError:  nil,
 			mockCriteria:        &pack.Plan{Name: strPtr("Non-Matching Plan")},
-			mockPlanList:        []pack.Plan{{Name: strPtr("Other Plan"), Plan: json.RawMessage(mockPlanResult)}},
+			mockPlanList:        []pack.Plan{{Name: strPtr("Other Plan"), Plan: sonic.NoCopyRawMessage(mockPlanResult)}},
 			expectResult:        nil,
 			expectError:         "VersionService.GetCloudSetting AddVisit error",
 		},
@@ -101,7 +101,7 @@ func TestGetCloudSetting(t *testing.T) {
 			mockNoCommentJson:   `{"Plans":[{"Name":"Other Plan","Plan":{"key":"value"}}]}`,
 			mockNoCommentError:  nil,
 			mockCriteria:        &pack.Plan{Name: strPtr("Test Plan")},
-			mockPlanList:        []pack.Plan{{Name: strPtr("Other Plan"), Plan: json.RawMessage(mockPlanResult)}},
+			mockPlanList:        []pack.Plan{{Name: strPtr("Other Plan"), Plan: sonic.NoCopyRawMessage(mockPlanResult)}},
 			expectResult:        nil,
 			expectError:         "VersionService.GetCloudSetting error",
 		},
@@ -234,17 +234,17 @@ func TestFindMatchingPlan(t *testing.T) {
 		{
 			name: "MatchByName",
 			planList: []pack.Plan{
-				{Name: strPtr("Test.*"), Plan: json.RawMessage([]byte(`{"key":"value1"}`))},
-				{Name: strPtr("Other.*"), Plan: json.RawMessage([]byte(`{"key":"value2"}`))},
+				{Name: strPtr("Test.*"), Plan: sonic.NoCopyRawMessage([]byte(`{"key":"value1"}`))},
+				{Name: strPtr("Other.*"), Plan: sonic.NoCopyRawMessage([]byte(`{"key":"value2"}`))},
 			},
 			criteria:    &pack.Plan{Name: strPtr("TestPlan")},
-			expectPlan:  &pack.Plan{Name: strPtr("Test.*"), Plan: json.RawMessage([]byte(`{"key":"value1"}`))},
+			expectPlan:  &pack.Plan{Name: strPtr("Test.*"), Plan: sonic.NoCopyRawMessage([]byte(`{"key":"value1"}`))},
 			expectError: nil,
 		},
 		{
 			name: "NoMatchingPlan",
 			planList: []pack.Plan{
-				{Name: strPtr("Test.*"), Plan: json.RawMessage([]byte(`{"key":"value1"}`))},
+				{Name: strPtr("Test.*"), Plan: sonic.NoCopyRawMessage([]byte(`{"key":"value1"}`))},
 			},
 			criteria:    &pack.Plan{Name: strPtr("Other")},
 			expectPlan:  nil,
@@ -253,7 +253,7 @@ func TestFindMatchingPlan(t *testing.T) {
 		{
 			name: "AccountMismatch",
 			planList: []pack.Plan{
-				{Name: strPtr("Test.*"), Account: strPtr("acc.*"), Plan: json.RawMessage([]byte(`{"key":"value"}`))},
+				{Name: strPtr("Test.*"), Account: strPtr("acc.*"), Plan: sonic.NoCopyRawMessage([]byte(`{"key":"value"}`))},
 			},
 			criteria:    &pack.Plan{Name: strPtr("Test123"), Account: strPtr("other")},
 			expectPlan:  nil,
@@ -262,7 +262,7 @@ func TestFindMatchingPlan(t *testing.T) {
 		{
 			name: "VersionMismatch",
 			planList: []pack.Plan{
-				{Name: strPtr("Test.*"), Version: strPtr("1\\.0.*"), Plan: json.RawMessage([]byte(`{"key":"value"}`))},
+				{Name: strPtr("Test.*"), Version: strPtr("1\\.0.*"), Plan: sonic.NoCopyRawMessage([]byte(`{"key":"value"}`))},
 			},
 			criteria:    &pack.Plan{Name: strPtr("Test123"), Version: strPtr("2.0.0")},
 			expectPlan:  nil,
@@ -271,7 +271,7 @@ func TestFindMatchingPlan(t *testing.T) {
 		{
 			name: "PhoneMismatch",
 			planList: []pack.Plan{
-				{Name: strPtr("Test.*"), Phone: strPtr("133.*"), Plan: json.RawMessage([]byte(`{"key":"value"}`))},
+				{Name: strPtr("Test.*"), Phone: strPtr("133.*"), Plan: sonic.NoCopyRawMessage([]byte(`{"key":"value"}`))},
 			},
 			criteria:    &pack.Plan{Name: strPtr("Test123"), Phone: strPtr("1440000")},
 			expectPlan:  nil,
@@ -280,7 +280,7 @@ func TestFindMatchingPlan(t *testing.T) {
 		{
 			name: "LoginTypeMismatch",
 			planList: []pack.Plan{
-				{Name: strPtr("Test.*"), LoginType: strPtr("student"), Plan: json.RawMessage([]byte(`{"key":"value"}`))},
+				{Name: strPtr("Test.*"), LoginType: strPtr("student"), Plan: sonic.NoCopyRawMessage([]byte(`{"key":"value"}`))},
 			},
 			criteria:    &pack.Plan{Name: strPtr("Test123"), LoginType: strPtr("teacher")},
 			expectPlan:  nil,
@@ -289,7 +289,7 @@ func TestFindMatchingPlan(t *testing.T) {
 		{
 			name: "BetaMismatch",
 			planList: []pack.Plan{
-				{Name: strPtr("Test.*"), Beta: boolPtr(true), Plan: json.RawMessage([]byte(`{"key":"value"}`))},
+				{Name: strPtr("Test.*"), Beta: boolPtr(true), Plan: sonic.NoCopyRawMessage([]byte(`{"key":"value"}`))},
 			},
 			criteria:    &pack.Plan{Name: strPtr("Test123"), Beta: boolPtr(false)},
 			expectPlan:  nil,
@@ -298,7 +298,7 @@ func TestFindMatchingPlan(t *testing.T) {
 		{
 			name: "IsLoginMismatch",
 			planList: []pack.Plan{
-				{Name: strPtr("Test.*"), IsLogin: boolPtr(true), Plan: json.RawMessage([]byte(`{"key":"value"}`))},
+				{Name: strPtr("Test.*"), IsLogin: boolPtr(true), Plan: sonic.NoCopyRawMessage([]byte(`{"key":"value"}`))},
 			},
 			criteria:    &pack.Plan{Name: strPtr("Test123"), IsLogin: boolPtr(false)},
 			expectPlan:  nil,
@@ -307,11 +307,11 @@ func TestFindMatchingPlan(t *testing.T) {
 		{
 			name: "MatchByMultipleCriteria",
 			planList: []pack.Plan{
-				{Name: strPtr("Test.*"), Version: strPtr("1\\.0.*"), Plan: json.RawMessage([]byte(`{"key":"value1"}`))},
-				{Name: strPtr("Test.*"), Version: strPtr("2\\.0.*"), Plan: json.RawMessage([]byte(`{"key":"value2"}`))},
+				{Name: strPtr("Test.*"), Version: strPtr("1\\.0.*"), Plan: sonic.NoCopyRawMessage([]byte(`{"key":"value1"}`))},
+				{Name: strPtr("Test.*"), Version: strPtr("2\\.0.*"), Plan: sonic.NoCopyRawMessage([]byte(`{"key":"value2"}`))},
 			},
 			criteria:    &pack.Plan{Name: strPtr("TestPlan"), Version: strPtr("2.0.0")},
-			expectPlan:  &pack.Plan{Name: strPtr("Test.*"), Version: strPtr("2\\.0.*"), Plan: json.RawMessage([]byte(`{"key":"value2"}`))},
+			expectPlan:  &pack.Plan{Name: strPtr("Test.*"), Version: strPtr("2\\.0.*"), Plan: sonic.NoCopyRawMessage([]byte(`{"key":"value2"}`))},
 			expectError: nil,
 		},
 	}

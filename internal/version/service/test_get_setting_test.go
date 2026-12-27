@@ -17,13 +17,13 @@ limitations under the License.
 package service
 
 import (
-	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/bytedance/mockey"
+	"github.com/bytedance/sonic"
 	"github.com/stretchr/testify/assert"
 
 	"github.com/west2-online/fzuhelper-server/internal/version/pack"
@@ -56,7 +56,7 @@ func TestTestSetting(t *testing.T) {
 			mockNoCommentJson:   `{"Plans":[{"Name":"Test Plan","Plan":{"key":"value"}}]}`,
 			mockNoCommentError:  nil,
 			mockCriteria:        &pack.Plan{Name: strPtr("Test Plan")},
-			mockPlanList:        []pack.Plan{{Name: strPtr("Test Plan"), Plan: json.RawMessage(mockPlanResult)}},
+			mockPlanList:        []pack.Plan{{Name: strPtr("Test Plan"), Plan: sonic.NoCopyRawMessage(mockPlanResult)}},
 			expectResult:        &mockPlanResult,
 		},
 		{
@@ -66,7 +66,7 @@ func TestTestSetting(t *testing.T) {
 			mockNoCommentJson:   `{"Plans":[{"Name":"Other Plan","Plan":{"key":"value"}}]}`,
 			mockNoCommentError:  nil,
 			mockCriteria:        &pack.Plan{Name: strPtr("Non-Matching Plan")},
-			mockPlanList:        []pack.Plan{{Name: strPtr("Other Plan"), Plan: json.RawMessage(mockPlanResult)}},
+			mockPlanList:        []pack.Plan{{Name: strPtr("Other Plan"), Plan: sonic.NoCopyRawMessage(mockPlanResult)}},
 			expectResult:        nil,
 			expectError: strings.Join([]string{
 				"VersionService.TestSetting error:[",

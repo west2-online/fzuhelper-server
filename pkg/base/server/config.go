@@ -18,6 +18,7 @@ package server
 
 import (
 	"net"
+	"runtime"
 
 	"github.com/cloudwego/kitex/pkg/limit"
 	"github.com/cloudwego/kitex/pkg/registry"
@@ -38,7 +39,8 @@ func AssembleCommonServerConfig(serviceName string, addr net.Addr, r registry.Re
 	opts := commonServerConfig()
 	opts = append(opts, server.WithServerBasicInfo(&rpcinfo.EndpointBasicInfo{ServiceName: serviceName}))
 	// 使用 Mux 传输会和流式传输冲突，LaunchScreenService 需要使用流式传输，所以不使用 Mux 传输
-	if serviceName != constants.LaunchScreenServiceName {
+	// Windows 不兼容基于 netpoll 的连接多路复用
+	if serviceName != constants.LaunchScreenServiceName && runtime.GOOS != "windows" {
 		opts = append(opts, server.WithMuxTransport())
 	}
 	opts = append(

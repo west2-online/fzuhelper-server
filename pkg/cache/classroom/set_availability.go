@@ -18,8 +18,9 @@ package classroom
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+
+	"github.com/bytedance/sonic"
 
 	"github.com/west2-online/fzuhelper-server/kitex_gen/model"
 	"github.com/west2-online/fzuhelper-server/pkg/constants"
@@ -27,7 +28,7 @@ import (
 
 // SetAvailabilityCache 保存当天教室数据，nil 表示刷新失败，空切片表示没有教室
 func (c *CacheClassroom) SetAvailabilityCache(ctx context.Context, key string, rooms []*model.Classroom) error {
-	data, err := json.Marshal(rooms)
+	data, err := sonic.Marshal(rooms)
 	if err != nil {
 		return fmt.Errorf("dal.SetAvailabilityCache: Marshal failed: %w", err)
 	}

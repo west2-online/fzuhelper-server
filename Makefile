@@ -10,16 +10,20 @@
 
 # 默认输出帮助信息
 .DEFAULT_GOAL := help
-# 检查 tmux 是否存在
-TMUX_EXISTS := $(shell command -v tmux)
+GIT_ROOT := $(if $(findstring ;,$(PATH)),$(strip $(shell git --exec-path)))
+ifneq ($(GIT_ROOT),)
+GIT_ROOT := $(GIT_ROOT)/../../..
+SHELL := $(GIT_ROOT)/bin/bash.exe
+export PATH := $(GIT_ROOT)/bin;$(GIT_ROOT)/usr/bin;$(PATH)$(if $(LOCALAPPDATA),;$(subst \,/,$(LOCALAPPDATA))/Microsoft/WinGet/Links)
+endif
 # 远程仓库
 REMOTE_REPOSITORY = registry.cn-hangzhou.aliyuncs.com/west2-online/fzuhelper-server
 # 项目 MODULE 名
 MODULE = github.com/west2-online/fzuhelper-server
 # 当前架构
-ARCH := $(shell uname -m)
+ARCH = $(shell uname -m)
 # 目录相关
-DIR = $(shell pwd)
+DIR = $(CURDIR)
 CMD = $(DIR)/cmd
 CONFIG_PATH = $(DIR)/config
 IDL_PATH = $(DIR)/idl
@@ -29,15 +33,16 @@ IMAGE_TAR_DIR = $(OUTPUT_PATH)/images
 
 # 服务名
 SERVICES := api user classroom course launch_screen paper academic version common oa captcha
-service = $(word 1, $@)
 
-PREFIX = "[Makefile]"
+PREFIX = [Makefile]
 
 .PHONY: help
 help:
 	@echo "Available targets:"
 	@echo "  {service name}    : Build a specific service (e.g., make api). use BUILD_ONLY=1 to avoid auto bootstrap."
 	@echo "                      Available service list: [${SERVICES}]"
+	@echo "  all               : Build and start all services in tmux (use BUILD_ONLY=1 to build only)."
+	@echo "  kill              : Kill the tmux session used by local services."
 	@echo "  env-up            : Start the docker-compose environment."
 	@echo "  env-down          : Stop the docker-compose environment."
 	@echo "  kitex-gen-%       : Generate Kitex service code for a specific service (e.g., make kitex-gen-user)."
@@ -70,17 +75,19 @@ refresh-tools:
 	go install golang.org/x/tools/cmd/goimports@latest
 	go install golang.org/x/vuln/cmd/govulncheck@latest
 	go install mvdan.cc/gofumpt@latest
-	curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh | sh -s -- -b $$(go env GOPATH)/bin v2.11.3
+	curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh | sh -s -- -b "$$(go env GOPATH)/bin" v2.15.0
 
 # 启动必要的环境，比如 etcd、mysql
+COMPOSE = docker compose -f ./docker/docker-compose.dev.yml
+
 .PHONY: env-up
 env-up:
-	@ docker compose -f ./docker/docker-compose.yml up -d
+	@$(COMPOSE) up -d --wait
 
-# 关闭必要的环境，但不清理 data（位于 docker/data 目录中）
+# 关闭开发环境，保留数据卷
 .PHONY: env-down
 env-down:
-	@ cd ./docker && docker compose down
+	@$(COMPOSE) down
 
 # 生成基于 Kitex 的业务代码，在新建业务时使用
 # TODO: 这么写是因为 kitex 这个 cli 太难用了，计划修改成 cwgo 的
@@ -126,52 +133,31 @@ test:
 	$(TEST_CMD) $(TEST_FLAGS) \
 		`go list ./... | grep -E -v "kitex_gen|.github|idl|docs|config|deploy|docker"`
 
-# 构建指定对象，构建后在没有给 BUILD_ONLY 参的情况下会自动运行，需要熟悉 tmux 环境
-# 用于本地调试
+# 本地服务默认在 tmux 中启动
+GOALS_SERVICES := $(if $(filter all,$(MAKECMDGOALS)),$(SERVICES),$(filter $(SERVICES),$(MAKECMDGOALS)))
+LAST_SERVICE := $(lastword $(GOALS_SERVICES))
+
+.PHONY: all
+all: $(SERVICES)
+
+.PHONY: kill
+kill:
+	@bash ./hack/tmux.sh kill
+
 .PHONY: $(SERVICES)
 $(SERVICES):
-	@if [ -z "$(TMUX_EXISTS)" ]; then \
-		echo "$(PREFIX) tmux is not installed. Please install tmux first."; \
-		exit 1; \
-	fi
-	@if [ -z "$$TMUX" ]; then \
-		echo "$(PREFIX) you are not in tmux, press ENTER to start tmux environment."; \
-		read -r; \
-		if tmux has-session -t fzuhelp 2>/dev/null; then \
-			echo "$(PREFIX) Tmux session 'fzuhelp' already exists. Attaching to session and running command."; \
-			tmux attach-session -t fzuhelp; \
-			tmux send-keys -t fzuhelp "make $(service)" C-m; \
-		else \
-			echo "$(PREFIX) No tmux session found. Creating a new session."; \
-			tmux new-session -s fzuhelp "make $(service); $$SHELL"; \
-		fi; \
-	else \
-		echo "$(PREFIX) Build $(service) target..."; \
-		mkdir -p output; \
-		bash $(DIR)/docker/script/build.sh $(service); \
-		echo "$(PREFIX) Build $(service) target completed"; \
-	fi
+	@echo "$(PREFIX) Building $@..." && bash ./docker/script/build.sh $@ && echo "$(PREFIX) Build $@ completed."
 ifndef BUILD_ONLY
-	@echo "$(PREFIX) Automatic run server"
-	@if tmux list-windows -F '#{window_name}' | grep -q "^fzuhelper-$(service)$$"; then \
-		echo "$(PREFIX) Window 'fzuhelper-$(service)' already exists. Reusing the window."; \
-		tmux select-window -t "fzuhelper-$(service)"; \
-	else \
-		echo "$(PREFIX) Window 'fzuhelper-$(service)' does not exist. Creating a new window."; \
-		tmux new-window -n "fzuhelper-$(service)"; \
-		tmux split-window -h ; \
-		tmux select-layout -t "fzuhelper-$(service)" even-horizontal; \
-	fi
-	@echo "$(PREFIX) Running $(service) service in tmux..."
-	@tmux send-keys -t fzuhelper-$(service).0 'export SERVICE=$(service) && bash ./docker/script/entrypoint.sh' C-m
-	@tmux select-pane -t fzuhelper-$(service).1
+	@echo "$(PREFIX) Starting $@ in tmux..."
+	@bash ./hack/tmux.sh start $@ $(if $(filter $@,$(LAST_SERVICE)),--attach,)
 endif
 
 # 构建指定服务的镜像，仅构建不推送
 .PHONY: build-image-%
 build-image-%:
 	@if echo "$(SERVICES)" | grep -wq "$*"; then \
-		if [ "$(ARCH)" = "x86_64" ] || [ "$(ARCH)" = "amd64" ]; then \
+		arch="$(ARCH)"; \
+		if [ "$$arch" = "x86_64" ] || [ "$$arch" = "amd64" ]; then \
 			echo "Building $* for amd64 architecture..."; \
 			docker build --build-arg SERVICE=$* --build-arg CI=$${CI} -t $(REMOTE_REPOSITORY):$* -f docker/Dockerfile .; \
 		else \
@@ -222,10 +208,7 @@ clean:
 # 清除所有构建产物、compose 环境和它的数据
 .PHONY: clean-all
 clean-all: clean
-	@echo "$(PREFIX) Checking if docker-compose services are running..."
-	@docker-compose -f ./docker/docker-compose.yml ps -q | grep '.' && docker-compose -f ./docker/docker-compose.yml down || echo "$(PREFIX) No services are running."
-	@echo "$(PREFIX) Removing docker data..."
-	rm -rf ./docker/data
+	@$(COMPOSE) down --volumes
 
 # 格式化代码，我们使用 gofumpt，是 fmt 的严格超集
 .PHONY: fmt

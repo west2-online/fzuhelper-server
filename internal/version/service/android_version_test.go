@@ -17,11 +17,11 @@ limitations under the License.
 package service
 
 import (
-	"encoding/json"
 	"fmt"
 	"testing"
 
 	"github.com/bytedance/mockey"
+	"github.com/bytedance/sonic"
 	"github.com/stretchr/testify/assert"
 
 	"github.com/west2-online/fzuhelper-server/internal/version/pack"
@@ -39,10 +39,10 @@ func TestAndroidGetVersion(t *testing.T) {
 	}
 
 	mockReleaseVersion := &pack.Version{Url: "http://example.com/release.apk", Version: "2.0.0"}
-	mockReleaseBytes, _ := json.Marshal(mockReleaseVersion)
+	mockReleaseBytes, _ := sonic.Marshal(mockReleaseVersion)
 
 	mockBetaVersion := &pack.Version{Url: "http://example.com/beta.apk", Version: "2.1.0"}
-	mockBetaBytes, _ := json.Marshal(mockBetaVersion)
+	mockBetaBytes, _ := sonic.Marshal(mockBetaVersion)
 
 	testCases := []testCase{
 		{

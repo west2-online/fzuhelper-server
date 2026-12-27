@@ -16,7 +16,7 @@ limitations under the License.
 
 package pack
 
-import "encoding/json"
+import "github.com/bytedance/sonic"
 
 type Plan struct {
 	Name      *string
@@ -26,7 +26,7 @@ type Plan struct {
 	Phone     *string
 	IsLogin   *bool
 	LoginType *string
-	Plan      json.RawMessage
+	Plan      sonic.NoCopyRawMessage
 }
 type CloudSetting struct {
 	Plans []Plan
