@@ -19,6 +19,7 @@ package service
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/bytedance/mockey"
 	"github.com/stretchr/testify/assert"
@@ -30,6 +31,7 @@ import (
 	customContext "github.com/west2-online/fzuhelper-server/pkg/base/context"
 	"github.com/west2-online/fzuhelper-server/pkg/cache"
 	coursecache "github.com/west2-online/fzuhelper-server/pkg/cache/course"
+	"github.com/west2-online/fzuhelper-server/pkg/constants"
 	"github.com/west2-online/fzuhelper-server/pkg/db"
 	dbcourse "github.com/west2-online/fzuhelper-server/pkg/db/course"
 	dbmodel "github.com/west2-online/fzuhelper-server/pkg/db/model"
@@ -302,6 +304,7 @@ func TestGetCourseList(t *testing.T) {
 			mockey.Mock((*jwch.Student).GetSemesterCourses).Return(tc.mockCoursesReturn, tc.mockCoursesError).Build()
 
 			mockey.Mock((*cache.Cache).IsKeyExist).Return(tc.cacheExist).Build()
+			mockey.Mock((*cache.Cache).GetKeyTTL).Return(constants.CourseTermsKeyExpire, nil).Build()
 			if tc.cacheExist {
 				mockey.Mock((*coursecache.CacheCourse).GetTermsCache).To(
 					func(ctx context.Context, key string) ([]string, error) {
@@ -538,6 +541,7 @@ func TestGetCourseListYjsy(t *testing.T) {
 			mockey.Mock((*yjsy.Student).GetSemesterCourses).Return(tc.mockCoursesReturn, tc.mockCoursesError).Build()
 
 			mockey.Mock((*cache.Cache).IsKeyExist).Return(tc.cacheExist).Build()
+			mockey.Mock((*cache.Cache).GetKeyTTL).Return(constants.CourseTermsKeyExpire, nil).Build()
 			if tc.cacheExist {
 				mockey.Mock((*coursecache.CacheCourse).GetTermsCache).To(
 					func(ctx context.Context, key string) ([]string, error) {
@@ -1032,6 +1036,109 @@ func TestGetAdjustRules(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			result := getAdjustRules(tc.scheduleRules, tc.adjustCourses)
 			assert.Equal(t, tc.expectResult, result)
+		})
+	}
+}
+
+func TestSilentRefreshCourse(t *testing.T) {
+	mockLoginData := &model.LoginData{
+		Id:      "102301517",
+		Cookies: "cookie1=value1",
+	}
+
+	testCases := []struct {
+		name       string
+		ttl        time.Duration
+		ttlErr     error
+		isGraduate bool
+		refreshErr error
+		expectTask bool
+	}{
+		{
+			name:       "fresh cache does not trigger",
+			ttl:        constants.CourseTermsKeyExpire - 12*time.Hour,
+			expectTask: false,
+		},
+		{
+			name:       "ttl <= 0 does not trigger",
+			ttl:        0,
+			expectTask: false,
+		},
+		{
+			name:       "ttl error does not trigger",
+			ttlErr:     assert.AnError,
+			expectTask: false,
+		},
+		{
+			name:       "stale cache triggers undergrad silent refresh",
+			ttl:        constants.CourseTermsKeyExpire - constants.CourseSilentRefreshInterval,
+			isGraduate: false,
+			expectTask: true,
+		},
+		{
+			name:       "stale cache triggers graduate silent refresh",
+			ttl:        constants.CourseTermsKeyExpire - constants.CourseSilentRefreshInterval - time.Hour,
+			isGraduate: true,
+			expectTask: true,
+		},
+		{
+			name:       "background refresh error still returns nil",
+			ttl:        constants.CourseTermsKeyExpire - constants.CourseSilentRefreshInterval,
+			refreshErr: assert.AnError,
+			expectTask: true,
+		},
+	}
+
+	defer mockey.UnPatchAll()
+	for _, tc := range testCases {
+		mockey.PatchConvey(tc.name, t, func() {
+			var addedKey string
+			var addedTask taskqueue.QueueTask
+			var taskAdded bool
+			var refreshCalled bool
+			var gotIsRefresh bool
+			var gotTerm string
+
+			mockClientSet := &base.ClientSet{
+				CacheClient: new(cache.Cache),
+			}
+
+			mockey.Mock((*cache.Cache).GetKeyTTL).Return(tc.ttl, tc.ttlErr).Build()
+			mockey.Mock((*taskqueue.BaseTaskQueue).Add).To(func(_ *taskqueue.BaseTaskQueue, key string, task taskqueue.QueueTask) {
+				taskAdded = true
+				addedKey = key
+				addedTask = task
+			}).Build()
+
+			if tc.isGraduate {
+				mockey.Mock((*CourseService).GetCourseListYjsy).To(func(_ *CourseService, req *course.CourseListRequest, _ *model.LoginData) (*CourseListResult, error) {
+					refreshCalled = true
+					gotTerm = req.Term
+					gotIsRefresh = req.IsRefresh != nil && *req.IsRefresh
+					return &CourseListResult{}, tc.refreshErr
+				}).Build()
+			} else {
+				mockey.Mock((*CourseService).GetCourseList).To(func(_ *CourseService, req *course.CourseListRequest, _ *model.LoginData) (*CourseListResult, error) {
+					refreshCalled = true
+					gotTerm = req.Term
+					gotIsRefresh = req.IsRefresh != nil && *req.IsRefresh
+					return &CourseListResult{}, tc.refreshErr
+				}).Build()
+			}
+
+			svc := NewCourseService(context.Background(), mockClientSet, new(taskqueue.BaseTaskQueue))
+			svc.silentRefreshCourse("course:102301517:202401", "102301517", "202401", mockLoginData, tc.isGraduate)
+
+			assert.Equal(t, tc.expectTask, taskAdded)
+
+			if tc.expectTask {
+				assert.Equal(t, "silentRefreshCourse:102301517:202401", addedKey)
+				err := addedTask.Execute()
+				assert.NoError(t, err)
+				assert.True(t, refreshCalled)
+				assert.Equal(t, "202401", gotTerm)
+				assert.True(t, gotIsRefresh)
+			}
 		})
 	}
 }

@@ -34,6 +34,7 @@ const (
 	UserInfoKeyExpire           = 1 * ONE_WEEK    // [user] 用户信息
 	CommonTermListKeyExpire     = 1 * ONE_WEEK    // [common] 学期列表
 	CourseTermsKeyExpire        = 3 * ONE_DAY     // [course] 学期列表
+	CourseSilentRefreshInterval = 1 * ONE_DAY     // [course] 课表缓存静默刷新间隔
 	TermInfoKeyExpire           = 7 * ONE_DAY     // [common] 学期详细信息
 	ExamRoomKeyExpire           = 10 * ONE_MINUTE // [classroom] 考场信息
 	PaperFileDirKeyExpire       = 2 * ONE_DAY     // [paper] 历年卷文件目录
