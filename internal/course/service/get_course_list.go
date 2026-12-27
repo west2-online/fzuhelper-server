@@ -72,6 +72,7 @@ func (s *CourseService) GetCourseList(req *course.CourseListRequest, loginData *
 			if err != nil {
 				return nil, fmt.Errorf("service.GetCourseList: Get courses fail: %w", err)
 			}
+			s.silentRefreshCourse(courseKey, stuId, req.Term, loginData, false)
 			return &CourseListResult{
 				Courses: s.removeDuplicateCourses(pack.BuildCourse(courses)),
 				Exams:   pack.BuildExamRoomInfo(courses),
@@ -140,6 +141,33 @@ func (s *CourseService) GetCourseList(req *course.CourseListRequest, loginData *
 		Courses: s.removeDuplicateCourses(pack.BuildCourse(courses)),
 		Exams:   pack.BuildExamRoomInfo(courses),
 	}, nil
+}
+
+// 静默刷新课表缓存
+func (s *CourseService) silentRefreshCourse(courseKey, stuId, term string, loginData *kitexModel.LoginData, isGraduate bool) {
+	ttl, err := s.cache.GetKeyTTL(s.ctx, courseKey)
+	if err != nil {
+		logger.WithCtx(s.ctx).Warnf("service.silentRefreshCourse: get ttl failed for %s: %v", courseKey, err)
+		return
+	}
+	if ttl <= 0 || ttl > constants.CourseTermsKeyExpire-constants.CourseSilentRefreshInterval {
+		return
+	}
+
+	taskKey := fmt.Sprintf("silentRefreshCourse:%s:%s", stuId, term)
+	s.taskQueue.Add(taskKey, taskqueue.QueueTask{Execute: func() error {
+		refreshReq := &course.CourseListRequest{Term: term, IsRefresh: new(true)}
+		var refreshErr error
+		if isGraduate {
+			_, refreshErr = s.GetCourseListYjsy(refreshReq, loginData)
+		} else {
+			_, refreshErr = s.GetCourseList(refreshReq, loginData)
+		}
+		if refreshErr != nil {
+			logger.WithCtx(s.ctx).Warnf("service.silentRefreshCourse: failed for %s: %v", courseKey, refreshErr)
+		}
+		return nil
+	}})
 }
 
 func (s *CourseService) putCourseToDatabase(stuId string, term string, courses []*kitexModel.Course) error {
@@ -319,6 +347,7 @@ func (s *CourseService) GetCourseListYjsy(req *course.CourseListRequest, loginDa
 			if err != nil {
 				return nil, fmt.Errorf("service.GetCourseListYjsy: Get courses fail: %w", err)
 			}
+			s.silentRefreshCourse(courseKey, stuId, req.Term, loginData, true)
 			return &CourseListResult{
 				Courses: pack.BuildCourseYjsy(courses),
 				Exams:   pack.BuildExamRoomInfoYjsy(courses),
